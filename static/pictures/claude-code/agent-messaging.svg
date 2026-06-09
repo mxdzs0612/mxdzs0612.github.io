@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="360" viewBox="0 0 760 360" font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif">
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L8,3 L0,6 z" fill="#1d4ed8"/>
+    </marker>
+    <marker id="arrowG" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L8,3 L0,6 z" fill="#16a34a"/>
+    </marker>
+  </defs>
+  <style>
+    .box{fill:#fff;stroke:#1d4ed8;stroke-width:2}
+    .t{fill:#1d4ed8;font-weight:700;font-size:16px}
+    .d{fill:#334155;font-size:12.5px}
+    .lbl{font-size:12.5px;font-weight:700}
+    .blbl{fill:#1d4ed8}
+    .glbl{fill:#16a34a}
+    .note{fill:#64748b;font-size:12px}
+  </style>
+
+  <!-- 父 agent -->
+  <rect x="40" y="120" width="200" height="120" rx="10" class="box"/>
+  <text x="140" y="152" text-anchor="middle" class="t">父 Agent（主循环）</text>
+  <text x="140" y="180" text-anchor="middle" class="d">调 SendMessage 扔字条</text>
+  <text x="140" y="202" text-anchor="middle" class="d">把子完成通知当成</text>
+  <text x="140" y="220" text-anchor="middle" class="d">「用户消息」处理</text>
+
+  <!-- 子 agent + 信箱 -->
+  <rect x="520" y="120" width="200" height="120" rx="10" class="box"/>
+  <text x="620" y="150" text-anchor="middle" class="t">子 Agent（独立循环）</text>
+  <text x="620" y="176" text-anchor="middle" class="d">独立工具池 + 上下文</text>
+  <text x="620" y="198" text-anchor="middle" class="d">每轮循环边界</text>
+  <text x="620" y="216" text-anchor="middle" class="d">自己捡信箱里的字条</text>
+
+  <!-- 信箱 pendingMessages -->
+  <rect x="340" y="60" width="80" height="40" rx="6" fill="#eff6ff" stroke="#1d4ed8" stroke-width="2"/>
+  <text x="380" y="85" text-anchor="middle" class="d">信箱</text>
+  <text x="380" y="50" text-anchor="middle" class="note">pendingMessages[]</text>
+
+  <!-- 父->子 arrow (top, through 信箱) -->
+  <path d="M240,150 H300 V80 H340" fill="none" stroke="#1d4ed8" stroke-width="2" marker-end="url(#arrow)"/>
+  <path d="M420,80 H460 V170 H520" fill="none" stroke="#1d4ed8" stroke-width="2" marker-end="url(#arrow)"/>
+  <text x="270" y="135" class="lbl blbl">父 → 子</text>
+  <text x="240" y="118" class="note">追加到信箱末尾后立即返回（不阻塞）</text>
+
+  <!-- 子->父 arrow (bottom) XML -->
+  <path d="M520,210 H300 V250 H240" fill="none" stroke="#16a34a" stroke-width="2" marker-end="url(#arrowG)"/>
+  <text x="330" y="278" class="lbl glbl">子 → 父：&lt;task-notification&gt; XML，伪装成用户消息</text>
+
+  <!-- auto-background note -->
+  <rect x="40" y="300" width="680" height="44" rx="8" fill="#fff7ed" stroke="#ea580c" stroke-width="2"/>
+  <text x="380" y="327" text-anchor="middle" class="d">auto-background：子 Agent 超 2 分钟未完成自动转后台 —— 把同步工具调用降级成异步通知</text>
+
+  <text x="380" y="28" text-anchor="middle" class="t">父子通信：消息驱动（异步 + 消息队列），非函数调用</text>
+</svg>

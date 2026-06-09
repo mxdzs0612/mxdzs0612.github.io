@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="470" viewBox="0 0 760 470" font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif">
+  <style>
+    .lvl{font-weight:700;font-size:15px;fill:#0f172a}
+    .d{font-size:12.5px;fill:#334155}
+    .cost{font-size:12px;font-weight:700}
+    .free{fill:#16a34a}
+    .api{fill:#dc2626}
+    .axis{fill:#64748b;font-size:12px}
+  </style>
+
+  <!-- 轻->重 axis -->
+  <text x="20" y="40" class="axis">↑ 重（信息损失大 / 代价高）</text>
+  <text x="20" y="452" class="axis">↓ 轻（信息损失小 / 代价低）—— 能不压就不压，从最轻开始</text>
+
+  <!-- Pyramid layers: top = level5 (narrow), bottom = level1 (wide) -->
+  <!-- Level 5 -->
+  <polygon points="300,56 460,56 440,104 320,104" fill="#fee2e2" stroke="#dc2626" stroke-width="2"/>
+  <text x="380" y="78" text-anchor="middle" class="lvl">5 Auto-Compact</text>
+  <text x="380" y="96" text-anchor="middle" class="d">全量摘要重写 · 上限 -13K 触发</text>
+  <text x="730" y="86" text-anchor="end" class="cost api">一次 API</text>
+
+  <!-- Level 4 -->
+  <polygon points="260,112 500,112 480,160 280,160" fill="#fff7ed" stroke="#ea580c" stroke-width="2"/>
+  <text x="380" y="134" text-anchor="middle" class="lvl">4 Context Collapse</text>
+  <text x="380" y="152" text-anchor="middle" class="d">读时投影 · 达 90% 触发（95% 升级）</text>
+  <text x="730" y="142" text-anchor="end" class="cost api">读时计算</text>
+
+  <!-- Level 3 -->
+  <polygon points="220,168 540,168 520,216 240,216" fill="#f0fdf4" stroke="#16a34a" stroke-width="2"/>
+  <text x="380" y="190" text-anchor="middle" class="lvl">3 Micro-Compact</text>
+  <text x="380" y="208" text-anchor="middle" class="d">时间衰减 · 距上次调用 &gt;60min · 清旧工具结果</text>
+  <text x="730" y="198" text-anchor="end" class="cost free">零开销</text>
+
+  <!-- Level 2 -->
+  <polygon points="180,224 580,224 560,272 200,272" fill="#f0fdf4" stroke="#16a34a" stroke-width="2"/>
+  <text x="380" y="246" text-anchor="middle" class="lvl">2 Snip 砍远古消息</text>
+  <text x="380" y="264" text-anchor="middle" class="d">删开头无用消息 · 插边界标记 · 纯本地</text>
+  <text x="730" y="254" text-anchor="end" class="cost free">零开销</text>
+
+  <!-- Level 1 -->
+  <polygon points="140,280 620,280 600,328 160,328" fill="#f0fdf4" stroke="#16a34a" stroke-width="2"/>
+  <text x="380" y="302" text-anchor="middle" class="lvl">1 大结果存磁盘</text>
+  <text x="380" y="320" text-anchor="middle" class="d">单工具结果 &gt;~50KB 写磁盘，消息里只留 2KB 预览</text>
+  <text x="730" y="310" text-anchor="end" class="cost free">零开销</text>
+
+  <!-- summary -->
+  <rect x="120" y="356" width="520" height="86" rx="8" fill="#fff" stroke="#1d4ed8" stroke-width="2"/>
+  <text x="380" y="382" text-anchor="middle" class="lvl" fill="#1d4ed8">5 层里 3 层零 API 开销</text>
+  <text x="380" y="406" text-anchor="middle" class="d">每一层替下一层减负，绝大部分场景走不到第 5 层</text>
+  <text x="380" y="426" text-anchor="middle" class="d">核心理念：压缩一定有信息损失，必须压时从最轻手段开始</text>
+</svg>

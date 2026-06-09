@@ -35,6 +35,8 @@ Claude Code 是 Anthropic 官方的编程 Agent，能直接在终端里读代码
 
 一个自主编程 Agent 要处理的事情非常多：调 API、执行 40+ 种工具、管理权限、压缩上下文、维护记忆、多 Agent 协作……Claude Code 用四层架构把它们组织起来：
 
+![Claude Code 四层分层架构](/pictures/claude-code/architecture.svg)
+
 | 层 | 职责 | 关键原则 |
 | --- | --- | --- |
 | **引擎层** | Agent 的「大脑」，负责协调、分发、决策 | 不含任何业务逻辑，新增能力只需加一个工具 |
@@ -179,6 +181,8 @@ const MEMORY_TYPES = ['user', 'feedback', 'project', 'reference'] as const
 
 核心理念：**压缩一定有信息损失，能不压就不压，必须压时从最轻手段开始。**
 
+![五层压缩金字塔，从轻到重](/pictures/claude-code/compaction-pyramid.svg)
+
 | 层 | 手段 | 触发条件 | API 开销 |
 | --- | --- | --- | --- |
 | 1 | **大结果存磁盘** | 单工具结果 > ~50KB | 零 |
@@ -287,6 +291,8 @@ function createSubagentContext(parentContext, overrides) {
 ### 父子 Agent 通信：消息驱动而非函数调用
 
 如果用「调函数等返回」，父 Agent 会被**同步阻塞死**（5 分钟任务期间啥也干不了），也无法并发。所以 Claude Code 用**消息队列 + 异步通知**——每个 subagent 像个带「信箱」的独立员工。
+
+![父子 Agent 消息驱动通信](/pictures/claude-code/agent-messaging.svg)
 
 subagent 的「员工档案」里关键是 `pendingMessages` 数组（信箱）：
 

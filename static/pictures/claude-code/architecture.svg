@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="430" viewBox="0 0 760 430" font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif">
+  <style>
+    .box{fill:#fff;stroke:#1d4ed8;stroke-width:2;rx:8}
+    .title{fill:#1d4ed8;font-weight:700;font-size:17px}
+    .desc{fill:#334155;font-size:13px}
+    .tag{fill:#64748b;font-size:12px}
+    .safety{fill:#fff;stroke:#16a34a;stroke-width:2;stroke-dasharray:6 4}
+    .stitle{fill:#16a34a;font-weight:700;font-size:17px}
+  </style>
+
+  <!-- 安全与治理层 (wrapping net) -->
+  <rect x="20" y="20" width="720" height="390" rx="12" class="safety"/>
+  <text x="40" y="46" class="stitle">安全与治理层（罩在所有层之上的安全网）</text>
+  <text x="40" y="68" class="desc">权限系统 · Hook 系统 · Bash 命令安全分析</text>
+
+  <!-- 引擎层 -->
+  <rect x="48" y="92" width="664" height="68" rx="8" class="box"/>
+  <text x="68" y="124" class="title">引擎层（大脑）</text>
+  <text x="68" y="146" class="desc">协调 · 分发 · 决策 ｜ 不含业务逻辑，新增能力只需加一个工具</text>
+
+  <!-- 工具层 -->
+  <rect x="48" y="178" width="664" height="78" rx="8" class="box"/>
+  <text x="68" y="208" class="title">工具层（40+ 能力）</text>
+  <text x="68" y="230" class="desc">Read / Edit / Bash / Grep / Agent ……</text>
+  <text x="68" y="249" class="tag">每个工具由类型系统强制声明：只读? · 是否破坏性? · 能否并发?</text>
+
+  <!-- 服务层 -->
+  <rect x="48" y="274" width="664" height="74" rx="8" class="box"/>
+  <text x="68" y="304" class="title">服务层（共享基础设施 · 水电煤）</text>
+  <text x="68" y="326" class="desc">调大模型 API · 上下文压缩 · MCP 协议</text>
+
+  <text x="380" y="392" text-anchor="middle" class="tag">引擎 → 工具 → 服务，自上而下；安全治理层横跨四层</text>
+</svg>
