@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="470" viewBox="0 0 760 470" font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif">
+  <defs>
+    <marker id="a" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L7,3 L0,6 z" fill="#1d4ed8"/>
+    </marker>
+  </defs>
+  <style>
+    .stage{fill:#fff;stroke:#1d4ed8;stroke-width:2}
+    .st{fill:#1d4ed8;font-weight:700;font-size:13.5px}
+    .sd{fill:#334155;font-size:11.5px}
+    .hd{fill:#0f172a;font-weight:700;font-size:14px}
+    .off{fill:#fff7ed;stroke:#ea580c;stroke-width:2}
+    .offt{fill:#ea580c;font-weight:700;font-size:13.5px}
+  </style>
+
+  <!-- offline build -->
+  <text x="30" y="40" class="hd">离线：知识库构建</text>
+  <rect x="30" y="52" width="150" height="56" rx="7" class="off"/>
+  <text x="42" y="76" class="offt">① 文档解析/清洗</text>
+  <text x="42" y="96" class="sd">提取文本/表格/图</text>
+
+  <rect x="206" y="52" width="150" height="56" rx="7" class="off"/>
+  <text x="218" y="76" class="offt">② 切分 Chunking</text>
+  <text x="218" y="96" class="sd">固定/语义/结构化</text>
+
+  <rect x="382" y="52" width="150" height="56" rx="7" class="off"/>
+  <text x="394" y="76" class="offt">③ Embedding</text>
+  <text x="394" y="96" class="sd">文本 → 向量</text>
+
+  <rect x="558" y="52" width="172" height="56" rx="7" class="off"/>
+  <text x="570" y="76" class="offt">④ 建索引</text>
+  <text x="570" y="96" class="sd">向量库 + BM25 倒排</text>
+
+  <path d="M180,80 H206" stroke="#ea580c" stroke-width="2" marker-end="url(#a)"/>
+  <path d="M356,80 H382" stroke="#ea580c" stroke-width="2" marker-end="url(#a)"/>
+  <path d="M532,80 H558" stroke="#ea580c" stroke-width="2" marker-end="url(#a)"/>
+
+  <!-- online query -->
+  <text x="30" y="156" class="hd">在线：检索 + 生成</text>
+
+  <rect x="30" y="172" width="200" height="58" rx="7" class="stage"/>
+  <text x="42" y="196" class="st">① Query 预处理</text>
+  <text x="42" y="216" class="sd">意图识别 / Query 改写</text>
+
+  <!-- 多路召回 box -->
+  <rect x="30" y="252" width="700" height="120" rx="9" fill="#f8fafc" stroke="#1d4ed8" stroke-width="2" stroke-dasharray="5 4"/>
+  <text x="44" y="274" class="st">② 多路召回（互补盲区）</text>
+
+  <rect x="44" y="286" width="200" height="46" rx="6" class="stage"/>
+  <text x="56" y="305" class="st">向量检索</text>
+  <text x="56" y="323" class="sd">语义 / 同义词</text>
+
+  <rect x="262" y="286" width="200" height="46" rx="6" class="stage"/>
+  <text x="274" y="305" class="st">BM25 关键词</text>
+  <text x="274" y="323" class="sd">精确词 / 型号 / 数字</text>
+
+  <rect x="480" y="286" width="236" height="46" rx="6" class="stage"/>
+  <text x="492" y="305" class="st">多 Query 扩展</text>
+  <text x="492" y="323" class="sd">改写 3~5 个版本，覆盖表述差异</text>
+
+  <text x="44" y="356" class="sd">→ 三路结果用 <tspan font-weight="700">RRF（倒数排名融合）</tspan> 合并（只看排名，绕开分数不可比）</text>
+
+  <rect x="30" y="392" width="210" height="52" rx="7" class="stage"/>
+  <text x="42" y="414" class="st">③ Rerank 精排</text>
+  <text x="42" y="433" class="sd">Cross-Encoder 深度打分</text>
+
+  <rect x="266" y="392" width="210" height="52" rx="7" class="stage"/>
+  <text x="278" y="414" class="st">④ 组装 Prompt + 生成</text>
+  <text x="278" y="433" class="sd">上下文 + 问题 → LLM</text>
+
+  <rect x="502" y="392" width="228" height="52" rx="7" class="stage"/>
+  <text x="514" y="414" class="st">⑤ 后处理 / 评估</text>
+  <text x="514" y="433" class="sd">引用溯源 · Ragas 评估指标</text>
+
+  <path d="M130,230 V252" stroke="#1d4ed8" stroke-width="2" marker-end="url(#a)"/>
+  <path d="M130,372 V392" stroke="#1d4ed8" stroke-width="2" marker-end="url(#a)"/>
+  <path d="M240,418 H266" stroke="#1d4ed8" stroke-width="2" marker-end="url(#a)"/>
+  <path d="M476,418 H502" stroke="#1d4ed8" stroke-width="2" marker-end="url(#a)"/>
+</svg>

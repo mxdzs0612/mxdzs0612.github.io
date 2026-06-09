@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="380" viewBox="0 0 760 380" font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif">
+  <defs>
+    <marker id="ag" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L8,3 L0,6 z" fill="#64748b"/>
+    </marker>
+  </defs>
+  <style>
+    .t{font-weight:700;font-size:15px}
+    .d{fill:#334155;font-size:12.5px}
+    .meta{fill:#64748b;font-size:12px}
+  </style>
+
+  <text x="380" y="30" text-anchor="middle" class="t" fill="#0f172a">AI 工程的三次重心转移：Prompt ⊂ Context ⊂ Harness</text>
+
+  <!-- nested boxes (包含关系) -->
+  <rect x="40" y="56" width="680" height="220" rx="12" fill="#faf5ff" stroke="#7c3aed" stroke-width="2"/>
+  <text x="60" y="82" class="t" fill="#7c3aed">Harness Engineering — 让模型"做对"</text>
+  <text x="60" y="104" class="d">工具治理 · 记忆系统 · 评估闭环 · 约束规则 · 失败恢复 · 成本预算</text>
+
+  <rect x="80" y="120" width="600" height="140" rx="10" fill="#f0fdf4" stroke="#16a34a" stroke-width="2"/>
+  <text x="100" y="146" class="t" fill="#16a34a">Context Engineering — 让模型"知道"</text>
+  <text x="100" y="168" class="d">召回 · 压缩 · 组装：在合适时机把正确信息送进上下文</text>
+
+  <rect x="120" y="184" width="520" height="60" rx="8" fill="#eff6ff" stroke="#1d4ed8" stroke-width="2"/>
+  <text x="140" y="210" class="t" fill="#1d4ed8">Prompt Engineering — 让模型"听懂"</text>
+  <text x="140" y="230" class="d">把话说明白，指令工程化</text>
+
+  <!-- equation -->
+  <rect x="40" y="296" width="330" height="54" rx="8" fill="#fff" stroke="#0f172a" stroke-width="2"/>
+  <text x="205" y="322" text-anchor="middle" class="t" fill="#0f172a">Agent = Model + Harness</text>
+  <text x="205" y="340" text-anchor="middle" class="meta">换模型提升天花板，搭 Harness 提升落地能力</text>
+
+  <rect x="390" y="296" width="330" height="54" rx="8" fill="#fff" stroke="#0f172a" stroke-width="2"/>
+  <text x="555" y="320" text-anchor="middle" class="d">单轮 → Prompt 够；要外部知识 → Context；</text>
+  <text x="555" y="340" text-anchor="middle" class="d">长链路·可执行·低容错 → Harness 不可避免</text>
+</svg>

@@ -29,11 +29,11 @@ jobs:
   build:
     runs-on: ubuntu-latest
     env:
-      ZOLA_VERSION: 0.21.0
+      ZOLA_VERSION: 0.22.1
     steps:
       - name: Install Zola
         run: |
-          curl -sL https://github.com/mxdzs0612/mxdzs0612.github.io/releases/download/zola/zola.zip -o /tmp/zola.zip && unzip -q /tmp/zola.zip -d /usr/local/bin
+          curl -sL https://github.com/mxdzs0612/mxdzs0612.github.io/releases/download/zola2/zola.zip -o /tmp/zola.zip && unzip -q /tmp/zola.zip -d /usr/local/bin && chmod +x /usr/local/bin/zola
       - name: Checkout
         uses: actions/checkout@v4
         with:

@@ -1,28 +1,47 @@
 +++
-title = "Claude Code 源码解读：架构、上下文管理与多 Agent 机制"
+title = "图解 Agent 精华：Claude Code 源码 + RAG / Harness 工程"
 slug = "claude_code_source_notes"
 date = 2026-06-09
-description = "总结小林 coding 三篇 Claude Code 源码分析文章：四层架构与 Tool-Use Loop、上下文窗口的五层压缩、多 Agent 的隔离与协作机制"
+description = "总结小林 coding「图解 Agent」系列：Agent 基础概念（FC/MCP/Skill/A2A）、Claude Code 四层架构与 Tool-Use Loop、上下文窗口五层压缩、多 Agent 机制，以及 grep vs RAG、RAG 全链路、Harness Engineering"
 [taxonomies]
-tags = ["AI", "Agent", "Claude Code", "Learn"]
+tags = ["AI", "Agent", "Claude Code", "RAG", "Learn"]
 [extra]
 pinned = false
 post_listing_date = "both"
-summary = "Claude Code 客户端源码泄漏后，业界把这 51 万行代码当成了 Agent 工程的教科书。本文按「整体架构 → 上下文窗口管理 → 多 Agent 机制」三条主线，梳理其中最值得抄作业的工程设计。"
+summary = "Claude Code 客户端源码泄漏后，业界把这 51 万行代码当成了 Agent 工程的教科书。本文是对小林 coding「图解 Agent」系列的精华整理：从 Agent 基础概念，到 Claude Code 的架构 / 上下文 / 多 Agent 实现，再到 grep vs RAG、RAG 全链路与 Harness Engineering 的设计哲学。"
 +++
-本文出处：小林 coding 公众号「图解 Agent」系列三篇 Claude Code 源码分析文章——[源码总览](https://mp.weixin.qq.com/s?__biz=MzUxODAzNDg4NQ==&mid=2247556000&idx=1&sn=01e3a55e22467c677af3e75f9a6d7c62)、[上下文窗口管理](https://mp.weixin.qq.com/s/NBR6dRr3iO7KCTEChk8QUg)、[多 Agent 实现机制](https://mp.weixin.qq.com/s?__biz=MzUxODAzNDg4NQ==&mid=2247557309&idx=1&sn=db872d9df4336797d2c364b5c4e4e880)。本文是个人阅读后的归纳整理，并包含少量补充。
+本文出处：小林 coding 公众号「[图解 Agent](https://mp.weixin.qq.com/mp/appmsgalbum?__biz=MzUxODAzNDg4NQ==&action=getalbum&album_id=4404340926102421504)」系列。本文挑选其中关于 Agent 基础、Claude Code 源码、RAG 与 Harness 的若干篇做归纳整理，并结合公开资料（Anthropic / OpenAI 工程博客、社区讨论）补充少量内容。所有 Prompt 原文均为英文，引用的中文为意译并保留关键术语；所有代码为示意性精简版。
 
 Claude Code 客户端源码泄漏后（npm 打包时手抖把 `.map` 文件一起传了上去，51 万行核心代码全网裸奔），业界发现：人家 80% 的代码根本不是在搞「让 AI 更聪明」的黑科技，而是在死磕**可靠性**——也就是最近很火的所谓 **Harness Engineering（线束工程）**：与其祈求大模型变聪明，不如老老实实给这匹野马套上缰绳，用系统去约束它的行为。
 
-这篇博客是对小林 coding 三篇源码分析文章的总结，按三条主线展开：
+全文从「Agent 是什么」讲到「Claude Code 怎么实现」，再上升到「为什么这么设计」：
 
-1. 整体架构与 Agent 工作模式
-2. 上下文窗口管理（最复杂也最精妙的部分）
-3. 多 Agent 实现机制
-
-> 注：源码里所有 Prompt 原文均为英文，下面引用的中文为意译，保留关键术语英文。所有代码为示意性精简版。
+- **基础**：Agent 基础概念（FC / MCP / Skill / A2A）
+- **实现**：Claude Code 的四层架构、Tool-Use Loop、System Prompt、记忆、上下文五层压缩、多 Agent
+- **哲学**：为什么用 grep 而非 RAG、RAG 全链路补课、Harness Engineering
 
 <!-- more -->
+
+## 零、先打地基：Agent 基础概念
+
+在拆 Claude Code 之前，先把几个最容易被面试官追问、又最容易混为一谈的概念理清楚：**Function Calling、MCP、Skill、A2A**。很多人停留在「它们都是调工具的」，一深挖就分不清谁是谁。
+
+![工具调用三层架构 + A2A](/pictures/claude-code/agent-toolstack.svg)
+
+一句话记住它们的层级关系：
+
+- **Function Calling = 语言**。模型输出「我要调哪个工具、参数是什么」的结构化意图，是模型与工具沟通的「语法」。谁负责决策（模型）、谁负责执行（应用层），由它划清。
+- **MCP（模型上下文协议）= 工具箱**。把外部工具 / 数据源用统一接口标准化暴露给模型。MCP 解决的是「Agent 连工具」。
+- **Skill = 操作手册**。Anthropic 2025/10 推出、12 月开源为跨平台规范，把「完成某类任务的知识 + 流程」打包成可复用模块。和 MCP 互补：MCP 给能力，Skill 给「怎么用这些能力把活干成」。
+- **A2A（Agent 间协作协议）= Agent 连 Agent**。Google 2025/04 推出（后捐给 Linux 基金会），解决的是 Agent 之间的协作，和「Agent 连工具」的 MCP 是不同维度。
+
+那 **Agent 和聊天机器人 / Workflow 到底差在哪**？
+
+- **ChatBot / Copilot**：一问一答、一次性预测，没有自主循环。
+- **Workflow**：按预定义的流程图（DAG）一步步走，路径是写死的。
+- **Agent**：核心是「感知 → 决策 → 行动」的自主循环——**下一步做什么由模型自己定**，不是写死的流程。最经典的范式是 **ReAct**（Reasoning + Acting，每轮 Thought → Action → Observation）。后面会看到 Claude Code 连 ReAct 都嫌重，改用了更简洁的 Tool-Use Loop。
+
+理解了这层地基，下面正式进入 Claude Code。
 
 ## 一、Claude Code 是什么
 
@@ -353,12 +372,128 @@ Fork Subagent 的思路：派一个 API 请求前缀跟父 Agent **字节级相�
 4. **合成不转发**：协调者要理解中间结果，不当传话筒。
 5. **扁平不递归**：用工具权限把层级限制在两层（协调者 + worker），避免失控嵌套。
 
+## 八、为什么 Claude Code 用 grep 而不用 RAG
+
+这是字节面试的高频题。Claude Code 这个「最好用的 AI 编程工具之一」，反其道而行——连 embedding 和向量数据库的影子都没有，就靠 **Glob + Grep + Read** 三件套加读文件这种最朴素的方式获取代码上下文。源码泄漏后社区确认：代码库里完全不存在 RAG 管线、没有向量库、没有 embedding 计算。
+
+不是 Anthropic 没钱搞向量库。创建者 Boris Cherny 公开承认：**早期版本真的用过 RAG**（Voyage 的 embedding + 本地向量索引，效果「还行」），但很快发现 **Agentic Search 全面碾压 RAG**，原话是 "Plain glob and grep, driven by the model, beat everything."
+
+![grep vs RAG 对比](/pictures/claude-code/grep-vs-rag.svg)
+
+### RAG 在代码场景的几个坑
+
+RAG 在「静态文档、自然语言、模糊匹配」是利器，但代码恰好相反——**动态、结构化、要精确**：
+
+- **切片破坏结构**：代码按 chunk 切，很容易把一个函数 / 调用链切断，检索到 controller 那层却追不到底层实现。
+- **向量近似不准**：要找 `getUserById` 却把一堆相似函数糊在一起；而代码搜索里「精确」本身就是一切。
+- **索引滞后**：代码一天 push 好几次，每改一个文件 embedding 就过时，要实时同步成本比 RAG 本身还高。
+- **冷启动**：RAG 要先建索引（分钟级），违背 Claude Code「打开就能用」的理念。
+- **安全**：代码极敏感，不愿发给第三方做 embedding；本地部署又要算力。
+
+### Claude Code 的反向思路：把检索决策权还给模型
+
+它的范式像「**现场探案**」：模型说「我先 Grep 一下」→ 看结果 →「`UserService` 比较像，Read 一下」→ 看内容 →「找到了」。这是一个 **LLM 驱动的多轮迭代循环**，Anthropic 把它叫 **Agentic Search**。
+
+几个工程细节值得抄：
+
+- **Grep 单独包成工具**（不让模型直接跑 bash grep）：一是单独画一道权限闸门更安全，二是能提供**结构化输出**（行号、上下文行、按文件分组，还支持「只返回文件名 / 只返回数量」三种粒度，省 token）。
+- **底层用 ripgrep**（Rust 写的）：多线程并行、自动尊重 `.gitignore`（不搜 `node_modules`），性能甩老牌 grep 十倍（Linux 内核基准 0.06s vs 0.67s）。还封了一层保护：默认最多返回 250 行，防止撑爆上下文。
+- **Read 永远现 stat 磁盘、不缓存不索引**，保证拿到的是最新内容。
+- **派 Explore 子 Agent 去探索**：grep 几十次的中间结果都留在子 Agent 自己的上下文里，不污染主 Agent——这正是前面多 Agent 那节讲的隔离机制的用武之地。
+
+> grep 本身不强，但「让 LLM 自己决定每一轮 grep 什么」就强了。
+
+### 六个原因 + 一个分水岭
+
+Claude Code 不用 RAG 的六个原因：**冷启动**（毫秒 vs 分钟）、**实时性**（现读 vs 滞后）、**精确性**（确定 vs 近似）、**Token 经济**（按需 vs 全量）、**可解释性**（透明 vs 黑盒）、**决策权**（还给模型 vs 替模型筛）。
+
+更深的分歧在哲学层：
+
+- **RAG 派**的潜台词：LLM 不够强，所以工程要替它把材料准备好（chunking / embedding / 召回，本质是「替模型做决定」）。
+- **grep 派**的潜台词：LLM 已经足够强，工程的角色是给它准备好工具、**把决策权还给它**。
+
+这也呼应了一个时代背景：2023 年瓶颈是「检索」（模型读取器小、慢、贵），2026 年瓶颈变成「对混乱上下文的推理」（读取器大、快、便宜了），策略随之变成「检索器笨但高召回，模型自己做重活」。当然 RAG 没死——**巨型跨仓库代码检索**、**纯语义模糊查询**仍是它的主场；Cursor 也走 grep + 向量的混合路线。
+
+## 九、补课：RAG 全链路
+
+上一节是「为什么代码不用 RAG」，但 RAG 在**文档问答、知识库**这类场景仍是主力。这里把 RAG 全链路补一补，方便对照理解「检索」这件事到底有多少工程。
+
+![RAG 全链路](/pictures/claude-code/rag-pipeline.svg)
+
+RAG 分**离线建库**和**在线检索生成**两段。
+
+**离线建库**：文档解析清洗 → **切分 Chunking**（固定大小 / 语义 / 结构化，块太小丢上下文、太大引噪声，经验值 500~2000）→ **Embedding** 向量化 → 建索引（向量库 + BM25 倒排）。
+
+**在线检索生成**：
+
+1. **Query 预处理**：意图识别、纠错、Query 改写。
+2. **多路召回**——这是重点。没有任何一种检索方式全能，得组合互补盲区：
+   - **向量检索**：擅长语义、同义词（「退货」≈「申请售后」），但对精确词（型号、缩写、数字）差。
+   - **BM25 关键词**：精确词匹配强（TF-IDF 改进版：词在本文档出现多、在全库出现少→权重高），但不理解语义。
+   - **多 Query 扩展**：用 LLM 把问题改写成 3~5 个角度，覆盖「用户问法 ≠ 文档表述」的差异（「多久送到」vs「配送时效」），召回覆盖率能升 10%~20%。
+   - 三路结果用 **RRF（倒数排名融合）** 合并：只看排名不看原始分数，巧妙绕开「向量相似度和 BM25 分数不可比」的问题（`score = Σ 1/(k+rank)`，k 常取 60）。
+3. **Rerank 精排**：用 Cross-Encoder（如 `bge-reranker`）做深度打分，把真正相关的筛到最前，顺便缓解 Lost in the Middle。
+4. **组装 Prompt + 生成**：上下文 + 问题喂 LLM。
+5. **后处理 / 评估**：引用溯源、事实校验。
+
+**怎么评估 RAG？** 业界常用 **Ragas**（LLM-as-a-Judge），拆成检索和生成两个维度：
+
+| 维度 | 指标 | 衡量什么 |
+| --- | --- | --- |
+| 检索 | Context Precision | 相关 chunk 是否排在前面 |
+| 检索 | Context Recall | 相关内容有没有被漏掉 |
+| 生成 | Faithfulness（忠实度） | 回答是否都能被上下文支撑（抗幻觉核心） |
+| 生成 | Answer Relevancy | 回答跟问题意图的匹配度 |
+
+**幻觉抑制**的关键就是 Faithfulness——让回答的每个陈述点都能溯源到检索上下文，配合分数阈值过滤掉不相关 chunk，避免噪声把模型带偏。
+
+## 十、Harness Engineering：给大模型套缰绳
+
+前面所有设计——五层压缩、记忆系统、多 Agent 隔离、grep 探案——其实都属于同一个更大的命题：**Harness Engineering**。这是 2026 年 Q1 应用层最具统治力的热词。
+
+`Harness` 直译是「马具 / 缰绳」。一个简洁的等式概括了它：
+
+![Prompt ⊂ Context ⊂ Harness](/pictures/claude-code/harness-evolution.svg)
+
+> **Agent = Model + Harness**
+
+翻译成人话：一个 Agent 系统里，**除了模型本身，几乎所有决定它能不能稳定交付的东西都属于 Harness**——工具、上下文文件、记忆系统、评估机制、约束规则、恢复策略。反过来：`Harness = Agent − Model`。
+
+### 三次重心转移：Prompt → Context → Harness
+
+AI 工程这几年重心换了三次，三者是**包含关系**而非替代关系：
+
+- **Prompt Engineering——让模型「听懂」**：把话说明白。解决「模型不是不会，是你没说清」。
+- **Context Engineering——让模型「知道」**：召回 + 压缩 + 组装，在合适时机把正确信息送进上下文。Agent 火了之后才凸显。
+- **Harness Engineering——让模型「做对」**：前两代关注「怎么让模型更会想」，Harness 关注「怎么让模型**不跑偏、跑得稳、出了错还能爬起来**」。
+
+边界一层比一层大：Prompt ⊂ Context ⊂ Harness。分水岭在于——单轮对话 Prompt 就够；需要外部知识 Context 关键；一旦进入「长链路、可执行、低容错」的真实场景，Harness 几乎不可避免。
+
+### 把前面的设计串起来看
+
+回头看，Claude Code 源码里那些「带血」的细节，全是 Harness 的具体落地：
+
+- **约束行为**：System Prompt 的 Git 安全协议、操作可逆性判断、`--amend` 防坑。
+- **管住失忆**：六层记忆体系 + `autoDream` 后台「记忆大扫除」+ Context Reset（压不动就直接清空换新会话，比单纯压缩更激进）。
+- **管住虚标完成**：用 JSON 物理锁 + Generator-Evaluator 对抗（验证员被要求「try to break it」，只输出 PASS / FAIL / PARTIAL）。
+- **管住脑容量**：五层压缩金字塔 + 连续失败 3 次熔断。
+- **可插拔**：Hooks 在流水线 8 个节点埋插槽、44 个 feature flag——把「壳」变成开放平台。
+
+### 一句话收口
+
+> 换模型提升的是**天花板**，搭 Harness 提升的是**落地能力**。在模型迭代放缓的今天，Harness 的提升空间可能比想象的大得多——「模型是地板，harness 才是天花板」。
+
+如果你最近在做 Agent，别再把精力全花在调模型、调提示词上。回头看看你的 Harness 长啥样：有没有规则文件、校验闭环、任务编排、评估机制、失败恢复、学习闭环。这些每一项，都能让你的 Agent 上一个台阶。
+
 ## 总结
 
-把三篇文章串起来，Claude Code 给做 Agent 的人最大的启示其实是同一句话：**Agent 工程的胜负手不在「拼模型智商」，而在「拼系统求稳」。**
+把整条线串起来，从「Agent 是什么」到「Claude Code 怎么实现」再到「为什么这么设计」，最大的启示是同一句话：**Agent 工程的胜负手不在「拼模型智商」，而在「拼系统求稳」。**
 
+- **基础**：FC 是语言、MCP 是工具箱、Skill 是操作手册、A2A 连 Agent；Agent 的灵魂是自主循环。
 - **架构**：四层分层 + 工具即能力 + Tool-Use Loop，信任强模型、让框架尽可能简单。
 - **上下文**：五层压缩金字塔，能不压就不压；Auto-Compact 用「信息分通道管理」保住信息结构而非单纯省 token。
 - **多 Agent**：按字段粒度隔离 + 消息驱动通信 + Fork 复用缓存 + Coordinator 并行协作。
+- **检索**：代码场景把决策权还给 LLM（grep 现场探案），文档场景才上 RAG 全链路。
+- **哲学**：Prompt ⊂ Context ⊂ Harness。换模型提升天花板，搭 Harness 提升落地能力。
 
 这 51 万行代码里大量「带着血味儿」的细节（13k 缓冲的 p99.99、连续失败 3 次熔断、`--amend` 的坑、字节级缓存对齐），才是从生产环境里真正活下来的工程范本。

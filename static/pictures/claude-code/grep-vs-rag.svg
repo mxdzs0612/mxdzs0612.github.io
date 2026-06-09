@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="430" viewBox="0 0 760 430" font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif">
+  <style>
+    .t{font-weight:700;font-size:15px}
+    .h{font-weight:700;font-size:13px;fill:#0f172a}
+    .rag{fill:#334155;font-size:12px}
+    .grep{fill:#334155;font-size:12px}
+    .win{fill:#16a34a;font-weight:700;font-size:12px}
+    .lose{fill:#dc2626;font-size:12px}
+  </style>
+
+  <text x="380" y="28" text-anchor="middle" class="t" fill="#0f172a">代码检索：RAG（预处理建库）vs Agentic Search（grep 现场探案）</text>
+
+  <!-- RAG column -->
+  <rect x="30" y="44" width="345" height="60" rx="8" fill="#fef2f2" stroke="#dc2626" stroke-width="2"/>
+  <text x="50" y="70" class="t" fill="#dc2626">RAG（向量检索）</text>
+  <text x="50" y="92" class="rag">切分 → embedding → 建索引 → Top-K 召回 → 喂模型</text>
+
+  <!-- grep column -->
+  <rect x="385" y="44" width="345" height="60" rx="8" fill="#f0fdf4" stroke="#16a34a" stroke-width="2"/>
+  <text x="405" y="70" class="t" fill="#16a34a">Agentic Search（grep）</text>
+  <text x="405" y="92" class="grep">Glob → Grep(ripgrep) → Read，LLM 多轮迭代</text>
+
+  <!-- comparison rows -->
+  <g>
+    <!-- headers -->
+    <text x="40" y="132" class="h">维度</text>
+    <text x="220" y="132" class="h" text-anchor="middle">RAG</text>
+    <text x="560" y="132" class="h" text-anchor="middle">grep + LLM</text>
+    <line x1="30" y1="140" x2="730" y2="140" stroke="#cbd5e1"/>
+
+    <text x="40" y="164" class="h">冷启动</text>
+    <text x="220" y="164" text-anchor="middle" class="lose">分钟级建索引</text>
+    <text x="560" y="164" text-anchor="middle" class="win">毫秒级，开箱即用</text>
+
+    <text x="40" y="192" class="h">实时性</text>
+    <text x="220" y="192" text-anchor="middle" class="lose">索引滞后，需重建</text>
+    <text x="560" y="192" text-anchor="middle" class="win">现读磁盘最新版本</text>
+
+    <text x="40" y="220" class="h">精确性</text>
+    <text x="220" y="220" text-anchor="middle" class="lose">向量近似，糊一片</text>
+    <text x="560" y="220" text-anchor="middle" class="win">确定性正则匹配</text>
+
+    <text x="40" y="248" class="h">Token 经济</text>
+    <text x="220" y="248" text-anchor="middle" class="lose">全库 embedding</text>
+    <text x="560" y="248" text-anchor="middle" class="win">按需读取几行</text>
+
+    <text x="40" y="276" class="h">可解释性</text>
+    <text x="220" y="276" text-anchor="middle" class="lose">Top-K 黑盒</text>
+    <text x="560" y="276" text-anchor="middle" class="win">每步透明可审计</text>
+
+    <text x="40" y="304" class="h">决策权</text>
+    <text x="220" y="304" text-anchor="middle" class="lose">系统替模型筛好</text>
+    <text x="560" y="304" text-anchor="middle" class="win">还给 LLM 自己定</text>
+    <line x1="30" y1="316" x2="730" y2="316" stroke="#cbd5e1"/>
+  </g>
+
+  <!-- philosophy -->
+  <rect x="30" y="330" width="700" height="84" rx="9" fill="#eff6ff" stroke="#1d4ed8" stroke-width="2"/>
+  <text x="50" y="356" class="t" fill="#1d4ed8">底层哲学分歧</text>
+  <text x="50" y="380" class="rag">RAG 派：LLM 不够强 → 工程帮它"把材料准备好"（替模型做决定）</text>
+  <text x="50" y="402" class="grep">grep 派：LLM 已足够强 → 工程"给好工具、把决策权还给它"（不替模型做决定）</text>
+</svg>
