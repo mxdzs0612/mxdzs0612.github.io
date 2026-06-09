@@ -72,7 +72,7 @@ copy_code_to_clipboard = "复制代码到剪贴板" # Machine translated.
 # Footer: Powered by Zola and tabi.
 powered_by = "网站基于"
 and = "和"
-site_source = "查看原始码"
+site_source = "查看源码"
 
 # 404 error.
 # https://welpo.github.io/tabi/404.html

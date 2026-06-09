@@ -12,6 +12,8 @@ summary = "Claude Code 客户端源码泄漏后，业界把这 51 万行代码�
 +++
 本文出处：小林 coding 公众号「[图解 Agent](https://mp.weixin.qq.com/mp/appmsgalbum?__biz=MzUxODAzNDg4NQ==&action=getalbum&album_id=4404340926102421504)」系列。本文挑选其中关于 Agent 基础、Claude Code 源码、RAG 与 Harness 的若干篇做归纳整理，并结合公开资料（Anthropic / OpenAI 工程博客、社区讨论）补充少量内容。所有 Prompt 原文均为英文，引用的中文为意译并保留关键术语；所有代码为示意性精简版。
 
+本文基本上全文都是由 Claude 二次创作的。当然文章原文我肯定是看过的，只是懒得手打总结了，让 AI 生成个文章作为备忘。
+
 Claude Code 客户端源码泄漏后（npm 打包时手抖把 `.map` 文件一起传了上去，51 万行核心代码全网裸奔），业界发现：人家 80% 的代码根本不是在搞「让 AI 更聪明」的黑科技，而是在死磕**可靠性**——也就是最近很火的所谓 **Harness Engineering（线束工程）**：与其祈求大模型变聪明，不如老老实实给这匹野马套上缰绳，用系统去约束它的行为。
 
 全文从「Agent 是什么」讲到「Claude Code 怎么实现」，再上升到「为什么这么设计」：
