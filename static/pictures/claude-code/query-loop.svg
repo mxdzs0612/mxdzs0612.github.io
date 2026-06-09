@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="510" viewBox="0 0 760 510" font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif">
+  <defs>
+    <marker id="q" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L7,3 L0,6 z" fill="#1d4ed8"/>
+    </marker>
+    <marker id="qr" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L7,3 L0,6 z" fill="#ea580c"/>
+    </marker>
+    <marker id="qe" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L7,3 L0,6 z" fill="#16a34a"/>
+    </marker>
+  </defs>
+  <style>
+    .t{font-weight:700;font-size:13.5px}
+    .d{fill:#334155;font-size:11.5px}
+    .hd{fill:#0f172a;font-weight:700;font-size:14px}
+    .ph{fill:#fff;stroke:#1d4ed8;stroke-width:2}
+    .meta{fill:#64748b;font-size:11px}
+  </style>
+
+  <text x="380" y="26" text-anchor="middle" class="hd">queryLoop()：一个 while(true) 状态机（每轮 = 1 个 Turn）</text>
+  <text x="380" y="44" text-anchor="middle" class="meta">query() 只是薄封装；State 是跨轮「工作内存」，靠 state = {...}; continue 推进（非递归，防栈溢出）</text>
+
+  <!-- Phase A -->
+  <rect x="40" y="60" width="680" height="64" rx="8" class="ph"/>
+  <text x="56" y="82" class="t" fill="#1d4ed8">Phase A · 上下文准备</text>
+  <text x="56" y="102" class="d">工具结果裁剪 → Snip → Microcompact → Context Collapse → Auto-Compact</text>
+  <text x="56" y="118" class="meta">先用最轻手段腾空间，必要时才全量摘要（对应五层压缩金字塔）</text>
+
+  <!-- Phase B -->
+  <rect x="40" y="136" width="680" height="64" rx="8" class="ph"/>
+  <text x="56" y="158" class="t" fill="#1d4ed8">Phase B · 调用模型（流式）</text>
+  <text x="56" y="178" class="d">callModel() 流式采样，逐 chunk yield；一出现 tool_use 就交给 StreamingToolExecutor「边流边执行」</text>
+  <text x="56" y="194" class="meta">AsyncGenerator + yield：REPL / SDK 共享同一事件流，UI 实时可见</text>
+
+  <!-- decision -->
+  <polygon points="380,212 470,238 380,264 290,238" fill="#fff" stroke="#1d4ed8" stroke-width="2"/>
+  <text x="380" y="234" text-anchor="middle" class="t" fill="#1d4ed8">needsFollowUp?</text>
+  <text x="380" y="252" text-anchor="middle" class="meta">有 tool_use?</text>
+
+  <path d="M380,200 V212" stroke="#1d4ed8" stroke-width="2" marker-end="url(#q)"/>
+
+  <!-- Phase E (yes) left -->
+  <rect x="40" y="286" width="330" height="92" rx="8" class="ph"/>
+  <text x="56" y="308" class="t" fill="#1d4ed8">Phase E · 工具执行（是）</text>
+  <text x="56" y="328" class="d">partitionToolCalls：只读批并发（≤10），</text>
+  <text x="56" y="344" class="d">改状态的串行；收集 tool_result + 附件</text>
+  <text x="56" y="360" class="d">（记忆预取 / 文件 diff / 技能发现）</text>
+  <text x="56" y="374" class="meta">context modifier 按 tool_use 顺序应用</text>
+
+  <!-- Phase D (no) right -->
+  <rect x="390" y="286" width="330" height="92" rx="8" class="ph"/>
+  <text x="406" y="308" class="t" fill="#1d4ed8">Phase D · 无工具路径（否）</text>
+  <text x="406" y="328" class="d">检查恢复：prompt 过长→Collapse/响应式压缩</text>
+  <text x="406" y="344" class="d">max_tokens 截断→抬高预算重试</text>
+  <text x="406" y="360" class="d">handleStopHooks（lint/extractMemories/autoDream）</text>
+  <text x="406" y="374" class="d">Token Budget 检查 → 决定 continue / return</text>
+
+  <path d="M335,250 H205 V286" stroke="#1d4ed8" stroke-width="2" marker-end="url(#q)"/>
+  <text x="250" y="242" class="meta">是</text>
+  <path d="M425,250 H555 V286" stroke="#1d4ed8" stroke-width="2" marker-end="url(#q)"/>
+  <text x="540" y="242" class="meta">否</text>
+
+  <!-- Phase F state transition (from E) -->
+  <rect x="40" y="392" width="330" height="46" rx="8" fill="#fff7ed" stroke="#ea580c" stroke-width="2"/>
+  <text x="56" y="412" class="t" fill="#ea580c">Phase F · 状态推进</text>
+  <text x="56" y="430" class="d">turnCount++，构建新 State，continue 回顶部</text>
+  <path d="M205,392 V392 M205,438 V452 H30 V72 H40" fill="none" stroke="#ea580c" stroke-width="2" marker-end="url(#qr)"/>
+  <text x="14" y="260" class="meta" transform="rotate(-90 14 260)">continue（9 种 transition）</text>
+
+  <!-- terminal (from D) -->
+  <rect x="450" y="392" width="270" height="46" rx="8" fill="#f0fdf4" stroke="#16a34a" stroke-width="2"/>
+  <text x="466" y="413" class="t" fill="#16a34a">return Terminal</text>
+  <text x="466" y="431" class="d">无 tool_use + 无恢复 + 预算够 → 结束</text>
+  <path d="M555,378 V392" stroke="#16a34a" stroke-width="2" marker-end="url(#qe)"/>
+
+  <!-- maxTurns guard note -->
+  <text x="380" y="470" text-anchor="middle" class="meta">硬保护：turnCount &gt; maxTurns 强制 return；子 Agent 复用同一 query() 引擎，queryTracking.depth +1</text>
+  <text x="380" y="490" text-anchor="middle" class="d">停止不是单个开关，而是「无新工具 + 无阻塞 hook + 无恢复重试 + 预算够 + 用户没打断」的共同结果</text>
+</svg>

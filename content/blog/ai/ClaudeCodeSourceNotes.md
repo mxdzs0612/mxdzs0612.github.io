@@ -17,7 +17,7 @@ Claude Code 客户端源码泄漏后（npm 打包时手抖把 `.map` 文件一�
 全文从「Agent 是什么」讲到「Claude Code 怎么实现」，再上升到「为什么这么设计」：
 
 - **基础**：Agent 基础概念（FC / MCP / Skill / A2A）
-- **实现**：Claude Code 的四层架构、Tool-Use Loop、System Prompt、记忆、上下文五层压缩、多 Agent
+- **实现**：Claude Code 的四层架构、Tool-Use Loop 与 query() 主循环、System Prompt、记忆系统、上下文五层压缩、多 Agent
 - **哲学**：为什么用 grep 而非 RAG、RAG 全链路补课、Harness Engineering
 
 <!-- more -->
@@ -125,6 +125,77 @@ while (true) {
 
 > 设计精髓：**工具即能力**。对模型来说 Plan Mode 不是「模式切换」，只是调了两个工具，引擎层的 `while(true)` 完全不用特殊处理。
 
+## 三·五、深入主循环：query() 流程
+
+上一节说 Tool-Use Loop「就是一个 `while(true)`」。但这句话会被面试官追一句「就这？」。真正的 `query.ts`（约 1730 行）是 Claude Code 的发动机——「会自己接着干」的那个根，就是这条循环。下面拆开看它到底跑了什么。
+
+![queryLoop 状态机](/pictures/claude-code/query-loop.svg)
+
+### 双层生成器：query() 与 queryLoop()
+
+主循环用 **TypeScript 异步生成器**（`async function*` + `yield`）实现，分两层：
+
+- **`query()`**：薄包装器，只在 `queryLoop()` 正常返回后，为已消费的 slash command 发 completed 通知。
+- **`queryLoop()`**：真正的 `while(true)` 状态机。
+
+为什么用 AsyncGenerator 而不是回调 / 事件发射器？三个原因：**背压**（generator 只在消费者 `.next()` 时才产出，REPL 渲染忙时自然暂停，不丢消息）、**返回值语义**（返回一个 `Terminal` 判别联合，精确编码「为什么停」，共 10 种）、**可组合**（外层用 `yield*` 透明委托给内层，子 Agent / stop hook 同款模式）。
+
+### State：让 while 从「死循环」变「有记忆的状态机」
+
+跨轮次可变的状态打包进一个 `State` 对象（约 10 个字段），每个 continue 站点都**整体重建** `state = { ... }; continue`（而不是改 9 个字段，消灭「忘了重置某字段」的 bug 类）：
+
+```typescript
+type State = {
+  messages: Message[]                      // 对话历史（跨轮累积）
+  toolUseContext: ToolUseContext            // 工具池 + 权限 + abortController
+  turnCount: number                         // 轮次计数（心跳）
+  autoCompactTracking: ...                  // 压缩追踪（含连续失败数）
+  maxOutputTokensRecoveryCount: number      // 输出截断恢复计数（≤3）
+  hasAttemptedReactiveCompact: boolean      // 是否已试过紧急压缩
+  maxOutputTokensOverride: number | undefined  // 输出上限 8K→64K
+  pendingToolUseSummary: Promise<...> | undefined  // 上轮 Haiku 摘要（后台算）
+  stopHookActive: boolean | undefined
+  transition: Continue | undefined          // 上一轮「为什么 continue」——防恢复死循环
+}
+```
+
+> 用 `while(true)` + `continue` 而非递归：一次对话可能几百轮，递归会栈溢出。
+
+### 一轮（Turn）的四个阶段
+
+1. **准备**：消息数组依次过上下文预处理管线——`getMessagesAfterCompactBoundary` → 工具结果裁剪 → Snip → Microcompact → Context Collapse → Auto-Compact（即前面讲的五层压缩，按从轻到重）。这说明主循环不是纯模型循环，而是**上下文管理 + 模型采样 + 工具执行的混合循环**。
+2. **调用**：`callModel()` 流式采样，逐 chunk `yield`（UI 实时可见）。**关键**：流里一出现 `tool_use` block，就立刻交给 `StreamingToolExecutor`——模型还在输出，工具已经在后台跑了。
+3. **执行**：若有工具调用，`partitionToolCalls()` 把它们分成**只读批（并发，≤10）** 和**改状态批（串行）**；并发执行的 context 修改也要按 `tool_use` 顺序应用，避免乱序。顺便收集附件（记忆预取 / 文件 diff / 技能发现）。
+4. **转移**：把 assistant 消息 + tool_result 追加进 `messages`，`turnCount++`，构建新 State，`continue` 回顶部。
+
+### 关键信号 needsFollowUp：什么时候才「有资格结束」
+
+源码里最朴素也最重要的判断是 `if (!needsFollowUp)`：
+
+- 这一轮 assistant **请求了工具** → `needsFollowUp = true` → 走执行路径，继续下一轮（绝不结束）。
+- 这一轮**没请求工具** → 才有资格讨论结束，进入「终止判定路径」，但还要先过几道**恢复关**：
+
+| 恢复策略 | transition.reason | 机制 |
+| --- | --- | --- |
+| Context Collapse 释放 | `collapse_drain_retry` | 提交暂存的折叠后重试 |
+| 响应式压缩 | `reactive_compact_retry` | prompt 过长 → 紧急全量压缩 |
+| 输出上限升级 | `max_output_tokens_escalate` | 8K → 64K 静默重试 |
+| 输出截断恢复 | `max_output_tokens_recovery` | 注入「从断点继续」消息（≤3 次） |
+| Stop Hook 阻断 | `stop_hook_blocking` | 把 hook 的报错塞回去让模型修正 |
+| Token 预算续航 | `token_budget_continuation` | 还有预算 → 注入 nudge 继续 |
+
+所以**停止不是单个开关**，而是「无新 tool_use + 无阻塞 hook + 无恢复重试 + 预算够 + 用户没打断」的共同结果。共 7 种 continue 原因、10 种 Terminal 终止原因（`completed` / `max_turns` / `aborted_streaming` / `prompt_too_long` …）。
+
+### 几个工业级细节
+
+- **错误隐藏（withholding）**：prompt 过长 / 输出截断等「可恢复」错误，在恢复成功前**不 yield 给消费者**——因为 SDK 端（Desktop / Cowork）一看到带 error 的消息就会断开会话，恢复循环还在跑就没人听了。
+- **模型降级（fallback）+ 墓碑**：API 高负载触发 `FallbackTriggeredError` 时切到 `fallbackModel`，已流式输出的消息标记为 `tombstone`，UI 层移除，再用新模型重试。
+- **Haiku 异步摘要**：每轮工具执行完，后台用 Haiku 生成一句话摘要，与主模型下一轮思考**并行**（Haiku ~1s，主模型一轮 5~30s，永不成为瓶颈）。
+- **递减回报检测**：连续 ≥3 次 continue 每次产出 < 500 token，就停——防止模型反复说「让我再试一次修复」空烧 token。
+- **子 Agent 复用同一引擎**：`runAgent.ts` 准备好自己的 messages / systemPrompt / toolUseContext 后，**直接再调 `query()`**。所以是「一个主引擎 + 多种调用方」，不是每种 agent 各写一套 loop；`queryTracking.depth` 每下一层 +1。
+
+> 一句话：让 Claude Code 表现出「会自己接着干」的，不是某个工具、某段 prompt，而是这条 query loop——它在 assistant、tool_use、tool_result、恢复逻辑和停止条件之间，一轮一轮把任务推下去。
+
 ## 四、System Prompt 的构造
 
 System Prompt 是 Claude Code 的灵魂，但它不是静态文本，而是十几个 Section 动态拼接。几条最值得抄作业的设计：
@@ -147,34 +218,82 @@ System Prompt 中插入了一个分割标记 `__SYSTEM_PROMPT_DYNAMIC_BOUNDARY__
 
 为什么要分？因为 Claude API 有 **Prompt Cache**：前缀完全相同就能复用上次计算，**费用降低 90%**。分割线之上的内容可被全球用户共享缓存。由此形成**三级缓存体系**：全局缓存 → 组织缓存 → 会话缓存。
 
-## 五、记忆系统
+## 五、记忆系统（深入）
 
-每次启动都是全新会话，但用户偏好、项目背景需要跨会话保持。Claude Code 没用向量数据库（因为要记的是「不要 mock 数据库」这种**结构化行为指令**，向量相似度检索效果差），而是设计了一套独特方案。
+每次启动都是全新会话，但用户偏好、项目背景需要跨会话保持。Claude Code 没用向量数据库（因为要记的是「不要 mock 数据库」这种**结构化行为指令**，向量相似度检索效果差），而是设计了一套基于文件的记忆系统——完全落地在本地 `~/.claude/projects/<项目>/memory/`，每条记忆是一个独立 `.md` 文件，用户能直接编辑、Git 可追踪、跨工具零摩擦。
 
-**记什么——四类型封闭集合**（不能随便加新类型，逼 Agent 做分类决策）：
+![记忆系统：写入 → 存储 → 读取](/pictures/claude-code/memory-system.svg)
+
+### 5.1 记什么 / 不记什么
+
+**记什么——四类型封闭集合**（`memoryTypes.ts`，不能随便加新类型，逼 Agent 做分类决策）：
 
 ```typescript
 const MEMORY_TYPES = ['user', 'feedback', 'project', 'reference'] as const
 ```
 
-- `user` 用户画像：角色、偏好、知识水平
-- `feedback` 行为反馈（最重要）：不仅记规则，还要记 **Why** 和 **How to apply**
-- `project` 项目动态：必须把相对日期转成绝对日期（「周四」→「2026-03-05」）
-- `reference` 外部指针：去哪找什么信息
+- `user` 用户画像：角色、偏好、知识水平（始终私有）
+- `feedback` 行为反馈（最重要）：不仅记规则，还**强制要求**带 `**Why:**` 和 `**How to apply:**` 两行——没有上下文的结论容易被错误套用
+- `project` 项目动态：必须把相对日期转成绝对日期（「周四」→「2026-03-05」），偏向团队共享
+- `reference` 外部指针：只存「去哪找」，不存外部系统的具体内容
 
-**不记什么——排除清单**：核心原则是「**可以从当前代码推导出来的信息，一律不存**」。因为代码是活的，记忆是死的，存下来的 file:line 引用很快变成「权威的错误」，比没有记忆还糟。
+**不记什么——排除清单**：核心原则是「**可以从当前项目状态推导出来的信息，一律不存**」（代码模式、git 历史、调试方案、CLAUDE.md 已有内容、临时任务状态）。因为代码是活的、记忆是死的，存下来的 file:line 引用很快变成「权威的错误」，比没有记忆还糟。
 
-**怎么存**：每条记忆是独立 `.md` 文件 + 一个 `MEMORY.md` 索引（硬上限 200 行 / 25KB，**同时检查行数和字节数**）。索引常驻 System Prompt，详情按需加载。
+### 5.2 多层记忆体系
 
-**怎么召回——用小模型（Sonnet）当秘书**：
+记忆不止 `memory/` 一处，而是一个分层体系，上层覆盖下层：
 
-1. 只读每个记忆文件**前 30 行**的 frontmatter（不读全文），扫描出清单。
-2. 把清单 + 用户输入发给 Sonnet，让它选出最多 5 条相关记忆（只返回文件名）。
-3. 加载选中记忆的完整内容，作为 `<system-reminder>` 注入。
+| 层 | 谁维护 | 生命周期 / 范围 |
+| --- | --- | --- |
+| CLAUDE.md 体系（组织→项目→项目规则→用户→项目本地） | 人类手写 | 永久，越具体越优先 |
+| Auto Memory（`memory/`，四类型） | Claude 自己写 | 跨会话，仅自己 |
+| Team Memory（`memory/team/`） | 团队 | 跨用户共享（需开启） |
+| Session Memory | 自动 | 单次会话，**专为上下文压缩服务** |
+| Relevant Memories | 按需召回 | 每个用户 turn 注入 |
 
-还有**陈旧度检测**：超过 1 天的记忆自动附加警告「这条记忆已 N 天，引用前请先对照当前代码验证」。以及**并行预取**：用户提交消息后立刻启动 Sonnet 检索，与主模型 API 调用并行，几乎零额外延迟。
+一个安全细节：记忆目录路径**不从项目级 `settings.json` 读取**——否则一个恶意仓库可以把 `autoMemoryDirectory` 设成 `~/.ssh`，劫持 Claude 的写入工具去写 SSH 密钥目录。
 
-三句话概括：**记该记的，不记能推导的；存索引，按需加载详情；用小模型做秘书，大模型做决策。**
+### 5.3 怎么写：Stop Hook 里 Fork 子 Agent，即发即忘
+
+记忆**怎么产生**是最有趣的工程点。除了用户说「记住」时主 Agent 直接写，主要靠**每轮对话结束后的后台提取**：在 Stop Hook 阶段悄悄 fork 一个子 Agent（`extractMemories`），用受限工具池（只能读 + 只能写记忆目录）分析最近消息、写记忆文件、更新索引——**全程不阻塞主对话流程**，用户感知不到延迟。还有互斥检查：如果用户本轮已主动写过记忆，自动提取就不再覆盖。
+
+### 5.4 怎么存：MEMORY.md 是索引不是容器
+
+`MEMORY.md` 是记忆的「目录页」，**每次会话都完整加载进 System Prompt**，所以必须紧凑——硬上限 200 行 / 25KB，由 `truncateEntrypointContent()` **同时检查行数和字节数**双重截断（防止有人写 199 行但每行 500 字爆字节数）。类比数据库：MEMORY.md 是索引，记忆文件是数据行，实际内容只在被选中时按需读取。
+
+### 5.5 怎么召回：两条通道 + Sonnet 当秘书
+
+记忆通过**两条通道**进入上下文窗口：
+
+- **通道 A（索引，常驻）**：MEMORY.md + CLAUDE.md 经 `getUserContext()` 注入，每次会话必加载；只要内容不变就缓存友好，不破 Prompt Cache。
+- **通道 B（详情，按需召回）**：
+  1. 扫描所有记忆文件**前 30 行** frontmatter（`scanMemoryFiles`，不读全文），格式化成清单；
+  2. 把清单 + 用户输入发给 **Sonnet**（不用更便宜的 Haiku——语义相关性判断需要推理），选出最多 5 条；
+  3. 选中记忆的完整内容作为 `user message`（`isMeta`）注入。
+
+召回提示词还有一条精妙规则：如果带上了「最近用过的工具」列表，就**过滤掉这些工具的 API 文档类记忆**（正在用，文档是噪声），但**保留这些工具的「坑 / 已知问题」类记忆**（正在用，恰恰最需要知道坑在哪）。
+
+两个讲究的细节：**陈旧度检测**——超过 1 天的记忆自动附加警告「这条记忆已 N 天，引用前请先对照当前代码验证」（用「X days ago」相对时间而非 ISO 绝对时间，因为模型对相对时间推理更准）；**并行预取**——用户提交消息后立刻启动 Sonnet 检索，与主模型 API 调用并行，几乎零额外延迟。
+
+> 一个「带血」的细节：自动提取曾因某种边界情况产生 **3272 次连续失败**、一天浪费约 25 万次 API 调用——这类生产事故催生了系统里大量的熔断 / 互斥 / 节流设计。
+
+### 5.6 autoDream：记忆的「REM 睡眠」
+
+`autoDream` 是后台记忆整合服务，类似人睡觉时的记忆巩固：跨会话聚合、合并近似重复、删除被新调查证伪的旧记忆、把相对日期改成绝对日期、把 MEMORY.md 修剪回 200 行内。它**只读权限，不能改代码**，用「成本从低到高」的三/四重门控触发：
+
+```typescript
+function isGateOpen(): boolean {
+  if (getKairosActive()) return false   // KAIROS 模式用自己的 dream
+  if (getIsRemoteMode()) return false
+  if (!isAutoMemoryEnabled()) return false
+  return isAutoDreamEnabled()
+}
+// 再叠加：① 距上次 ≥24 小时 ② 期间 ≥5 个新会话 ③ 分布式文件锁
+```
+
+巩固失败会**回滚锁的 mtime**，让时间门控重新通过、下次再试，防止「梦被永久打断」。
+
+三句话概括：**记该记的，不记能推导的；存索引，按需加载详情；用小模型做秘书、后台 dream 做整理，大模型只管决策。**
 
 ## 六、上下文窗口管理：五层压缩金字塔
 

@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="500" viewBox="0 0 760 500" font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif">
+  <defs>
+    <marker id="m" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L7,3 L0,6 z" fill="#1d4ed8"/>
+    </marker>
+    <marker id="mg" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L7,3 L0,6 z" fill="#16a34a"/>
+    </marker>
+  </defs>
+  <style>
+    .t{font-weight:700;font-size:14px}
+    .d{fill:#334155;font-size:11.5px}
+    .hd{fill:#0f172a;font-weight:700;font-size:14px}
+    .box{fill:#fff;stroke:#1d4ed8;stroke-width:2}
+    .meta{fill:#64748b;font-size:11px}
+  </style>
+
+  <text x="380" y="26" text-anchor="middle" class="hd">Claude Code 记忆系统：写入路径 → 存储层 → 读取路径</text>
+
+  <!-- 写入路径 -->
+  <text x="30" y="58" class="hd" fill="#ea580c">写入</text>
+  <rect x="30" y="68" width="210" height="40" rx="6" fill="#fff7ed" stroke="#ea580c" stroke-width="2"/>
+  <text x="42" y="84" class="t" fill="#ea580c">用户说「记住」</text>
+  <text x="42" y="100" class="d">主 Agent 直接写 memdir</text>
+
+  <rect x="30" y="116" width="210" height="40" rx="6" fill="#fff7ed" stroke="#ea580c" stroke-width="2"/>
+  <text x="42" y="132" class="t" fill="#ea580c">每轮结束 Stop Hook</text>
+  <text x="42" y="148" class="d">Fork 子 Agent 后台提取（不阻塞）</text>
+
+  <rect x="30" y="164" width="210" height="40" rx="6" fill="#fff7ed" stroke="#ea580c" stroke-width="2"/>
+  <text x="42" y="180" class="t" fill="#ea580c">攒够会话后 autoDream</text>
+  <text x="42" y="196" class="d">后台「记忆大扫除」整合去重</text>
+
+  <!-- 存储层 -->
+  <text x="290" y="58" class="hd">存储层（纯 .md 文件，无数据库）</text>
+  <rect x="290" y="68" width="440" height="200" rx="9" fill="#f8fafc" stroke="#1d4ed8" stroke-width="2" stroke-dasharray="5 4"/>
+  <text x="304" y="90" class="meta">~/.claude/projects/&lt;sanitized-git-root&gt;/memory/</text>
+
+  <rect x="304" y="100" width="412" height="34" rx="5" class="box"/>
+  <text x="316" y="122" class="t" fill="#1d4ed8">MEMORY.md — 索引（≤200 行 / 25KB，双重截断）</text>
+
+  <rect x="304" y="142" width="200" height="58" rx="5" class="box"/>
+  <text x="316" y="162" class="d">user_*.md / feedback_*.md</text>
+  <text x="316" y="180" class="d">project_*.md / reference_*.md</text>
+  <text x="316" y="195" class="meta">四类型封闭分类，frontmatter 头</text>
+
+  <rect x="516" y="142" width="200" height="58" rx="5" class="box"/>
+  <text x="528" y="162" class="d">team/ （团队共享，可选）</text>
+  <text x="528" y="180" class="d">logs/ （KAIROS 每日日志）</text>
+  <text x="528" y="195" class="meta">session-memory（会话级）</text>
+
+  <rect x="304" y="208" width="412" height="48" rx="5" fill="#eef2ff" stroke="#1d4ed8" stroke-width="1.5"/>
+  <text x="316" y="228" class="d">CLAUDE.md 体系（多级，越具体越优先）：</text>
+  <text x="316" y="246" class="d">组织策略 → 项目 → 项目规则 → 用户 → 项目本地 CLAUDE.local.md</text>
+
+  <!-- 读取路径 -->
+  <text x="30" y="300" class="hd" fill="#16a34a">读取（两条通道进上下文窗口）</text>
+
+  <rect x="30" y="314" width="345" height="78" rx="8" fill="#f0fdf4" stroke="#16a34a" stroke-width="2"/>
+  <text x="44" y="336" class="t" fill="#16a34a">通道 A：索引常驻 System Prompt</text>
+  <text x="44" y="356" class="d">MEMORY.md + CLAUDE.md 经 getUserContext()</text>
+  <text x="44" y="372" class="d">每次会话必加载；缓存友好（内容不变不破缓存）</text>
+  <text x="44" y="387" class="meta">systemPromptSection('memory', loadMemoryPrompt)</text>
+
+  <rect x="385" y="314" width="345" height="78" rx="8" fill="#f0fdf4" stroke="#16a34a" stroke-width="2"/>
+  <text x="399" y="336" class="t" fill="#16a34a">通道 B：相关记忆按需召回</text>
+  <text x="399" y="356" class="d">扫描前 30 行 frontmatter → Sonnet 选 Top-5</text>
+  <text x="399" y="372" class="d">完整内容作为 user message（isMeta）注入</text>
+  <text x="399" y="387" class="meta">与主对话并行预取，几乎零额外延迟</text>
+
+  <!-- arrows write->store -->
+  <path d="M240,88 H290" stroke="#ea580c" stroke-width="2" marker-end="url(#m)"/>
+  <path d="M240,136 H266 V117 H290" stroke="#ea580c" stroke-width="2" marker-end="url(#m)"/>
+  <path d="M240,184 H276 V117 H290" stroke="#ea580c" stroke-width="2" marker-end="url(#m)"/>
+  <!-- arrows store->read -->
+  <path d="M360,268 V300 H202 V314" stroke="#16a34a" stroke-width="2" marker-end="url(#mg)"/>
+  <path d="M520,268 V300 H557 V314" stroke="#16a34a" stroke-width="2" marker-end="url(#mg)"/>
+
+  <!-- principle -->
+  <rect x="30" y="408" width="700" height="74" rx="8" fill="#eff6ff" stroke="#1d4ed8" stroke-width="2"/>
+  <text x="44" y="430" class="t" fill="#1d4ed8">核心原则</text>
+  <text x="44" y="452" class="d">① 记该记的，不记能从代码/git 推导的（避免「权威的错误」）  ② MEMORY.md 是索引不是容器（防膨胀）</text>
+  <text x="44" y="470" class="d">③ 召回用 Sonnet 不用 Haiku（语义判断要推理）  ④ 新鲜度用「X days ago」相对时间（模型推理更准）</text>
+</svg>
