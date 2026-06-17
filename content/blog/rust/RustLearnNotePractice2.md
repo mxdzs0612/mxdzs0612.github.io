@@ -1,12 +1,12 @@
 +++
-title = "Rust 项目实战（二）：Mini-LSM（更新至1-3）"
+title = "Rust 项目实战（二）：Mini-LSM（更新至1-4）"
 slug = "rust_learn_note_prac_2"
 date = 2025-08-13
-updated = 2025-08-25
+updated = 2026-06-17
 description = "迟策大佬的 Mini-LSM 项目的通关笔记"
 # draft = true
 [taxonomies]
-tags = ["Rust", "Learn", "Project"]
+tags = ["Rust", "Learn", "Project", "BigData"]
 [extra]
 pinned = false
 post_listing_date = "both"
@@ -361,7 +361,7 @@ fn value(&self) -> &[u8] {
 >borrow_<字段名>() —— 只读借用  
 >borrow_<字段名>_mut() —— 可变借用  
 >into_<字段名>() —— 所有权转移  
->笔者：那也就是除了 iter，另两个都会有
+>*笔者：那也就是除了 iter，另两个都会有*
 
 与之相似的还有 with_xxx，同样包括带 mut 的，读者自己看吧。
 
@@ -392,7 +392,7 @@ fn next(&mut self) -> Result<()> {
     Ok(())
 }
 ```
-最后还得写 scan。首先映入眼帘的就是这个方法的入参：Bound 是什么玩意？仔细看了下测试 case 才明白，原来 scan 的时候是要获取一个范围内的键值对的，这个 Bound 就是范围的上下界。然后这个方法返回的就是我们刚刚写的 MemTableIterator，检索一番后发现——坏了，没有类似代码，这回没得抄了！
+最后还得写 scan。首先映入眼帘的就是这个方法的入参：Bound 是什么玩意？仔细看了下测试 case 才明白，原来 scan 的时候是要获取一个范围内的键值对的，这个 Bound 就是范围的上下界。毕竟是跳表，这很自然。然后这个方法返回的就是我们刚刚写的 MemTableIterator，检索一番后发现——坏了，没有类似代码，这回没得抄了！
 
 那就直接硬写吧，先不管边界，建一个结构体出来——当我这么想的时候，怎么写怎么不对劲，结构体怎么创建不出来了？actual_data 是个什么玩意？仔细看了下编译器的提示，原来又是 ouroboros 在搞鬼！ouroboros 的过程宏会**自动**给结构体生成一个 Builder，想不用都不行。先搞个框架出来。
 ```rust,name=mem_table.rs
@@ -406,7 +406,7 @@ pub fn scan(&self, _lower: Bound<&[u8]>, _upper: Bound<&[u8]>) -> MemTableIterat
     iter
 }
 ```
-不出意外，iter_builder 的构造也在搞事情。这个自引用确实太烦了。那到底怎么实现呢？我们知道这是一个 SkipMapRangeIter，而 SkipMapRangeIter 是一个 Range：
+不出意外，iter_builder 的构造也在搞事情，框架都不好写，这个自引用确实太烦了。那到底怎么实现呢？我们知道这是一个 SkipMapRangeIter，而 SkipMapRangeIter 是一个 Range：
 ```rust,name=mem_table.rs
 type SkipMapRangeIter<'a> =
     crossbeam_skiplist::map::Range<'a, Bytes, (Bound<Bytes>, Bound<Bytes>), Bytes, Bytes>;
@@ -417,7 +417,7 @@ iter_builder: |map| {
     map.range((map_bound(_lower), map_bound(_upper)))
 },
 ```
-此外还得把 map 改成 clone 的。这时候编译就通过了。但能像现在这样直接返回吗？显然不行！item 表示当前键值对，现在还是空的呢。写吧！这段很简单，因为这个时候，Iterator 已经初始化好了，next 拿到的下一个值就是 lower 限定后的、迭代器里的第一个值，所以此处和前面 next 方法完全一样，抄下来即可。完整代码如下：
+此外还得根据提示把 map 改成 clone 的。这时候编译就通过了。但能像现在这样直接返回吗？显然不行！item 表示当前键值对，现在还是空的呢。写吧！这段很简单，因为这个时候，Iterator 已经初始化好了，next 拿到的下一个值就是 lower 限定后的、迭代器里的第一个值，所以此处和前面 next 方法完全一样，抄下来即可。完整代码如下：
 ```rust,name=mem_table.rs
 /// Get an iterator over a range of keys.
 pub fn scan(&self, _lower: Bound<&[u8]>, _upper: Bound<&[u8]>) -> MemTableIterator {
@@ -629,7 +629,7 @@ pub struct FusedIterator<I: StorageIterator> {
     has_errored: bool,
 }
 ```
-next 还得进行容错，不能每调用一次就真的去取 next，迭代器不可用的时候要阻止这种行为。这里的 Result 还是 anyhow 包的，不是标准的，返回错误必须得用它的宏。虽然之前就注意到这一点了，但这个时候才第一次被恶心到。然后，调用 next 后也得再检查一下，还是上闭包。
+next 还得进行容错，不能每调用一次就真的去取 next，迭代器不可用的时候要阻止这种行为。这里的 Result 还是 anyhow 库的，不是标准的，返回错误必须得用它的宏。虽然之前几个 Task 就注意到这一点了（代码的引入部分会被自动修改），但此时才是第一次被恶心到。最后，调用 next 后也得再检查一下，还是上闭包。
 ```rust,name=lsm_iterator.rs
 fn next(&mut self) -> Result<()> {
     if self.has_errored {
@@ -678,6 +678,7 @@ pub fn scan(
     );
     let mut iter = LsmIterator::new(MergeIterator::create(iters))?;
     while !iter.key().is_empty() && iter.value().is_empty() {
+        // 有键没值，next 该干活了
         // 这个问号加不加都行，最好还是加
         iter.next()?;
     }
@@ -697,7 +698,7 @@ fn next(&mut self) -> Result<()> {
 ```
 运行测试，怎么还是不行？仔细一看报错，原来之前 MergeIterator 的实现也有问题！债越来越多了。
 
-报错是代码中对一个 None 值调用了 unwrap()。这也有判断！MergeIterator 的几兄弟全有这个问题，那就全都要改了。用 or 方法在为空时抛个默认值而非报错就行：
+报错是代码中对一个 None 值调用了 unwrap()。这也有判断！MergeIterator 的几兄弟全有这个问题，那就全都要改了。用 or_xxx 方法在为空时抛个默认值而非报错就行：
 ```rust,name=iterators/merge_iterator.rs
 fn key(&self) -> KeySlice {
     self.current
@@ -820,12 +821,12 @@ pub fn add(&mut self, key: KeySlice, value: &[u8]) -> bool {
         self.first_key = KeyVec::from_vec(key.raw_ref().to_vec());
     } else if self.block_size
         // 最后别忘了还要加上本次要写的这一对
-        // 6 是每个键值对的固定“支出”，即 key_len + value_len + offset
-        < self.data.len() + self.offsets.len() * 2 + 2 + key.len() + value.len() + 6
+        // 6 是每个键值对的固定“支出”，即 key_len + value_len + 本次要写的数据的 offset 字段本身长度，三个 u16
+        < self.data.len() + self.offsets.len() * 2 + 2 + key.len() + value.len() + 6 
     {
         return false;
     }
-    // 肯定要先写 offset，表示这次写入的字段的起始位置
+    // 肯定要先写 offset，表示这次写入的字段的起始位置，写晚就乱了
     self.offsets.push(self.data.len() as u16);
     // 我写完才发现上面提示了可以用 bytes::BufMut，又是个第三方库，确实好用，可以直接 put_u16
     // 不过写都写了，rust 自带的 extend_from_slice 也能用，以后有问题再改
@@ -939,15 +940,16 @@ pub fn is_valid(&self) -> bool {
 这个结构在上一个 task 的 add 方法判断 block_size 的时候也用上了，但这次是解码，能不能解出来全靠它，所以必须拿到近一点的地方，照着它写。
 ```rust,name=block/iterator.rs
 fn get_at_idx(&mut self, idx: usize) {
+    // 先读出对应 idx 的数据的 offset
     let offset = self.block.offsets[idx] as usize;
-    // 拿切片必须是引用，详情可以翻原来的博客
+    // 拿切片必须是引用，详情可以翻学习部分的博客
     let mut data = &self.block.data[offset..];
     // 读取 data，解析出图中 key_len 的值
     let key_len = data.get_u16() as usize;
     // 根据 key_len 拿 key
     // 注意 get_u16 方法上有这个注释：
     // The current position is advanced by 2.
-    // 也就是不用再手动处理 data 的左区间了。我调了老半天最后才发现这个坑
+    // 也就是读完后会自动把读到的那部分从切片里清出去。我调了老半天最后才发现这个坑
     let key = &data[..key_len];
     // 直接覆盖就行，简单粗暴
     self.key = KeyVec::from_vec(key.to_vec());
@@ -975,7 +977,7 @@ pub fn next(&mut self) {
 /// Note: You should assume the key-value pairs in the block are sorted when being added by
 /// callers.
 pub fn seek_to_key(&mut self, key: KeySlice) {
-    // 这里正常情况应该是要用二分的，只是我懒
+    // 这里如果是正式场合显然是要用二分的，只是我之前刷题写二分写吐了，这里偷懒了
     for i in 0..self.block.offsets.len() {
         self.get_at_idx(i);
         if self.key() < key {
@@ -993,7 +995,7 @@ assertion `left == right` failed: expected key: b"key_000", actual key: b""
     left: []
     right: [107, 101, 121, 95, 48, 48, 48]
 ```
-开 debug 看了一遍，发现 block 里面的东西的值有问题，全都是空的，根本没正常解析！怎么回事呢？研究一番后发现，伏笔回收！add 方法得改！你可能想说之前不还好好的呢，怎么回事呢？我也没仔细研究，只能说迟神的测试 case 还有改进空间（
+开 debug 看了一遍，发现 block 里面的东西的值有问题，全都是空的，根本没正常解析！怎么回事呢？研究一番后发现，伏笔回收！“以后有问题再改”的 add 方法得改，没想到“以后”来的这么快！你可能想说之前不还好好的呢，怎么回事呢？我也没仔细研究，只能说迟神的测试 case 还有改进空间（
 ```rust,name=block/builder.rs
 /// Adds a key-value pair to the block. Returns false when the block is full.
 /// You may find the `bytes::BufMut` trait useful for manipulating binary data.
@@ -1010,6 +1012,7 @@ pub fn add(&mut self, key: KeySlice, value: &[u8]) -> bool {
 
     self.offsets.push(self.data.len() as u16);
     // 还是得按注释的提示来，用他的方法就好了
+    // 除去换了个接口外没任何不同
     self.data.put_u16(key.len() as u16);
     self.data.put(key.raw_ref());
     self.data.put_u16(value.len() as u16);
@@ -1023,9 +1026,10 @@ pub fn add(&mut self, key: KeySlice, value: &[u8]) -> bool {
 index out of bounds: the len is 100 but the index is 100
 ```
 好吧，看懂了。得加一个超过长度的判断。迭代的时候超过表示范围了，那这个迭代器就到头了，就得让它初始化然后归位，进下一轮。怎么把这玩意忘了……
-```rust,name=
+```rust,name=block/iterator.rs
 fn get_at_idx(&mut self, idx: usize) {
     if idx >= self.block.offsets.len() {
+        // clear 就行，当然学下面直接再 new 一个也可以，但这次毕竟清了之后不用写，那还是清吧
         self.key.clear();
         self.value_range = (0, 0);
         return;
@@ -1041,36 +1045,282 @@ Task2 比 Task1 略难，不过难的也有限，写起来比 Day1 和 Day2 快�
 <details>
 <summary>思考题</summary>
 <b>Test Your Understanding</b>
+
 - What is the time complexity of seeking a key in the block?
+  - 我得承认是 O(n)，毕竟我懒得写二分。二分后能到 O(logn)
 - Where does the cursor stop when you seek a non-existent key in your implementation?
+  - 找到大于它的键就会停止
 - So Block is simply a vector of raw data and a vector of offsets. Can we change them to Byte and Arc<[u16]>, and change all the iterator interfaces to return Byte instead of &[u8]? (Assume that we use Byte::slice to return a slice of the block without copying.) What are the pros/cons?
+  - 可以，我对 Byte 不太熟悉，不过这种结构肯定是存到堆上了的，想必可以减少拷贝吧，但是会增加内存整理的成本
 - What is the endian of the numbers written into the blocks in your implementation?
+  - 显然是大端，是 Byte 库默认的
 - Is your implementation prune to a maliciously-built block? Will there be invalid memory access, or OOMs, if a user deliberately construct an invalid block?
+  - 不确定，应该有一部分。可能得加一些校验
 - Can a block contain duplicated keys?
+  - 不行，有重复键就出大问题了
 - What happens if the user adds a key larger than the target block size?
+  - 第一个还是能加进去的，后面的会写到一个新 block 里
 - Consider the case that the LSM engine is built on object store services (S3). How would you optimize/change the block format and parameters to make it suitable for such services?
+  - 把块加大，进行 IO 合并操作，统一读。这个做法在数据湖领域挺常见的
 - Do you love bubble tea? Why or why not?
+  - what the fuck?
 </details>
 
-这节的思考题还没写，过两天再说。Bonus Task 好像有点意思，不过我还是懒，先不管了。
+这节的思考题很简单。Bonus Task 好像有点意思，不过我还是懒，先不管了。
 
 ### Day4：Sorted String Table (SST)
+这节终于来到了 SST。说到 LSM，大多数人接触到的第一个名词应该就是 SST，当初为了这几个概念反复翻看《DDIA》那几页的日子还历历在目。本次的工作内容还是一个构造器一个迭代器，但是最后多了个缓存。难度看起来和上节差不多，这节的文档都变得简略了。那还说啥呢，直接开搞。
 
+#### Task1：SST 构造器
+和上一节的 Task1 如出一辙，这个 Task 要写的还是 builder 和编解码。好说，好说。老规矩，先捏软柿子：
+```rust,name=table/builder.rs
+/// Create a builder based on target block size.
+pub fn new(block_size: usize) -> Self {
+    Self {
+        builder: BlockBuilder::new(block_size),
+        first_key: vec![],
+        last_key: vec![],
+        data: vec![],
+        meta: vec![],
+        block_size: block_size,
+    }
+}
+
+/// Get the estimated size of the SSTable.
+///
+/// Since the data blocks contain much more data than meta blocks, just return the size of data
+/// blocks here.
+pub fn estimated_size(&self) -> usize {
+    self.data.len()
+}
+```
+文档就差把 estimated_size 饭喂到脸上了。于是对现在的我们来说，这两个方法就是纯送分。
+
+接下来是 add 和 build。这次的 build 显然要困难一些，因为我们无法直接判断 first_key、last_key这两兄弟，显然他们是需要在 build 的时候现场计算的。读者可能不知道这两个 key 是什么，对于数据湖方向的开发，这俩东西可以说是再熟悉不过了，他们是统计信息的一部分，表示对应数据块中的键的范围。
+
+算出来之后，我们还得维护 metadata，文档是这么说的：
+> Also, you will need to maintain block metadata BlockMeta, which includes the first/last keys in each block and the offsets of each block. 
+
+还是先来实现 add 吧。突然发现也还算简单，是不是调用上节 block 的 add 方法就行了？
+```rust,name=table/builder.rs
+pub fn add(&mut self, key: KeySlice, value: &[u8]) {
+    self.builder.add(key, value);
+}
+```
+真有这么简单吗？这回我学乖了，要多看注释，毕竟这是最关键的提示。add 方法的注释中比较关键的是这句：
+> Note: You should split a new block when the current block is full.
+
+结合文档，以及根据直觉，我们应当意识到，这里应该有一个结束方法，表示这个 SST 到头了。也就是说，在 add 的时候就要切分了！不能全都攒到 build！当然，build 的时候肯定也要切。假设切分方法叫 split_new_block，结合 block 的 add 方法的返回值是一个 bool，那大概就要写成这样：
+```rust,name=table/builder.rs
+pub fn add(&mut self, key: KeySlice, value: &[u8]) {
+    if !self.builder.add(key, value) {
+        self.split_new_block();
+        self.builder.add(key, value);
+    }
+}
+```
+切分的时候要做什么？肯定就是要写个 SST 了。也就是说得把结构给补齐。但是切分并不等于 build，不用什么都写。需要区分好，哪些在切分的时候做，而哪些 build 的时候再做就行。有了上一节的经验，这回直接把 SST 的编码拿过来。
+```
+-------------------------------------------------------------------------------------------
+|         Block Section         |          Meta Section         |          Extra          |
+-------------------------------------------------------------------------------------------
+| data block | ... | data block |            metadata           | meta block offset (u32) |
+-------------------------------------------------------------------------------------------
+```
+根据提示写这个切分方法。看到注释里的`std::mem::replace`了吗？这个方法我们之前在 AI 的提示之下用过一次，巧了这不是！在这里它很明显是用来处理 builder 的，既然切分了，builder 肯定就得“消耗”了，那就得给 self 换个 builder 了。剩下的工作就比较简单，把 metadata 写好就行。
+```rust,name=table/builder.rs
+fn split_new_block(&mut self) {
+    // “消耗” builder
+    let builder = std::mem::replace(&mut self.builder, BlockBuilder::new(self.block_size));
+    // 第一部分：填充 Block Section
+    // 直接 build 就行，细节都在 builder 里
+    let block = builder.build();
+    // 补充 data，别忘记需要 encode！
+    self.data.extend_from_slice(&Block::encode(&block));
+    // 构造元数据
+    let cur_meta = BlockMeta {
+        offset: self.data.len(),
+        first_key: KeyBytes::from_bytes(Bytes::from(self.first_key.clone())),
+        last_key: KeyBytes::from_bytes(Bytes::from(self.last_key.clone())),
+    };
+    self.meta.push(cur_meta);
+}
+```
+first_key 和 last_key 在哪里写呢？其实只要在写 cur_meta 之前都可以。暂且先给放进 add 里。
+```rust,name=table/builder.rs
+pub fn add(&mut self, key: KeySlice, value: &[u8]) {
+    if self.first_key.is_empty() {
+        self.first_key = key.to_key_vec().raw_ref().to_vec();
+    }
+    if !self.builder.add(key, value) {
+        self.split_new_block();
+        self.builder.add(key, value);
+        self.first_key = key.to_key_vec().raw_ref().to_vec();
+    }
+    self.last_key = key.to_key_vec().raw_ref().to_vec();
+}
+```
+最后写 build，build 就是返回一个 SsTable，先看看需要什么：
+```rust,name=table/builder.rs
+/// Builds the SSTable and writes it to the given path. Use the `FileObject` structure to manipulate the disk objects.
+pub fn build(
+    mut self,
+    id: usize,
+    block_cache: Option<Arc<BlockCache>>,
+    path: impl AsRef<Path>,
+) -> Result<SsTable> {
+    self.split_new_block();
+    Ok(SsTable {
+        file: (),
+        block_meta: (),
+        block_meta_offset: (),
+        id: (),
+        block_cache: (),
+        first_key: (),
+        last_key: (),
+        bloom: (),
+        max_ts: (),
+    })
+}
+```
+好家伙，这都什么乱七八糟的？
+
+别急，还是拆解。
+
+先看 SsTable 里面这些字段到底要填什么。file 显然是把最终编码好的 SST 写到磁盘之后得到的 FileObject；block_meta 就是我们一路切 block 时攒下来的 metadata；block_meta_offset 是 meta section 在整个 SST 文件里的起始位置；first_key 和 last_key 则可以直接从第一条和最后一条 metadata 里拿。
+所以 build 的思路其实就是：
+1. 把最后一个还没切出去的 block 也切掉；
+2. 此时 self.data 里已经是完整的 Block Section；
+3. 记录当前 self.data.len()，这就是 metadata 的起始偏移；
+4. 编码 metadata，追加到 data 后面；
+5. 最后再追加一个 u32，告诉读取方 metadata 从哪里开始；
+6. 写文件，返回 SsTable。
+
+搞懂了之后接下来就可以写 build 了：
+```rust,name=table/builder.rs
+pub fn build(
+    mut self,
+    id: usize,
+    block_cache: Option<Arc<BlockCache>>,
+    path: impl AsRef<Path>,
+) -> Result<SsTable> {
+    // 最后一个 block 可能还躺在 builder 里，别忘了收尾。
+    if !self.builder.is_empty() {
+        self.split_new_block();
+    }
+
+    let mut data = self.data;
+
+    // 这里记录的是 Meta Section 的起始位置。
+    let block_meta_offset = data.len();
+
+    let mut buf = vec![];
+    BlockMeta::encode_block_meta(&self.meta, &mut buf);
+    data.extend_from_slice(&buf);
+
+    // 看图，meta block offset (u32)
+    data.extend_from_slice(&(block_meta_offset as u32).to_be_bytes());
+
+    let file = FileObject::create(path.as_ref(), data.clone())?;
+
+    Ok(SsTable {
+        file,
+        block_meta: self.meta.clone(),
+        block_meta_offset,
+        id,
+        block_cache,
+        first_key: self.meta.first().unwrap().first_key.clone(),
+        last_key: self.meta.last().unwrap().last_key.clone(),
+        bloom: None,
+        max_ts: 0,
+    })
+}
+```
+这里还有个地方一开始很容易想岔：block_meta_offset 不是最终文件大小，也不是 meta 写完之后的位置，而是 meta 开始的位置。最终文件布局是：
+[ block 0 ][ block 1 ] ... [ block n ][ encoded block meta ][ meta offset: u32 ]
+所以 block_meta_offset 必须在 append meta 之前取。
+
+最后补 BlockMeta 的编解码。这个版本先不搞 reference 里那些 checksum、entry count、bloom filter 之类的东西，先按最朴素的方式把每个 block 的 offset、first_key、last_key 串起来：
+```rust,name=table.rs
+impl BlockMeta {
+    /// Encode block meta to a buffer.
+    /// You may add extra fields to the buffer,
+    /// in order to help keep track of `first_key` when decoding from the same buffer in the future.
+    pub fn encode_block_meta(
+        block_meta: &[BlockMeta],
+        buf: &mut Vec<u8>,
+    ) {
+        for block_meta in block_meta {
+            buf.put_u32(block_meta.offset as u32);
+
+            buf.put_u16(block_meta.first_key.len() as u16);
+            buf.extend_from_slice(block_meta.first_key.raw_ref());
+
+            buf.put_u16(block_meta.last_key.len() as u16);
+            buf.extend_from_slice(block_meta.last_key.raw_ref());
+        }
+    }
+
+    /// Decode block meta from a buffer.
+    pub fn decode_block_meta(mut buf: impl Buf) -> Vec<BlockMeta> {
+        let mut block_meta = Vec::new();
+
+        while buf.remaining() > 0 {
+            let offset = buf.get_u32() as usize;
+
+            let first_key_len = buf.get_u16() as usize;
+            let mut first_key = vec![0; first_key_len];
+            buf.copy_to_slice(&mut first_key);
+
+            let last_key_len = buf.get_u16() as usize;
+            let mut last_key = vec![0; last_key_len];
+            buf.copy_to_slice(&mut last_key);
+
+            block_meta.push(BlockMeta {
+                offset,
+                first_key: KeyBytes::from_bytes(Bytes::from(first_key)),
+                last_key: KeyBytes::from_bytes(Bytes::from(last_key)),
+            });
+        }
+
+        block_meta
+    }
+}
+```
+这个编码格式就是连续写多组：
+[offset: u32][first_key_len: u16][first_key][last_key_len: u16][last_key]
+decoder 也反过来读就行。这里没有写 entry count，所以 decoder 用的是 while buf.remaining() > 0。这意味着之后实现 open 的时候一定要把 meta section 的范围切准：只能把真正的 metadata 那段传给 decode_block_meta，不能把最后那个 meta offset 也传进去，不然它会把尾巴也当成一条 metadata 来读。
+
+时隔将近一年，补齐了 task1。其实早就写好 90% 了，builder 卡了我好久，后来就忙忘了。后续更新随缘，有可能就不更新了，毕竟我的 rust 水平近期退化严重。
+
+#### Task2：SST 迭代器
+
+<details>
+<summary>思考题</summary>
+<b>Test Your Understanding</b>
+- What is the time complexity of seeking a key in the SST?
+  - 
+- Where does the cursor stop when you seek a non-existent key in your implementation?
+  - 
+- Is it possible (or necessary) to do in-place updates of SST files?
+  - 
+-An SST is usually large (i.e., 256MB). In this case, the cost of copying/expanding the Vec would be significant. Does your implementation allocate enough space for your SST builder in advance? How did you implement it?
+  -
+- Looking at the moka block cache, why does it return Arc<Error> instead of the original Error?
+  - 
+- Does the usage of a block cache guarantee that there will be at most a fixed number of blocks in memory? For example, if you have a moka block cache of 4GB and block size of 4KB, will there be more than 4GB/4KB number of blocks in memory at the same time?
+  - 
+- Is it possible to store columnar data (i.e., a table of 100 integer columns) in an LSM engine? Is the current SST format still a good choice?
+  - 
+- Consider the case that the LSM engine is built on object store services (i.e., S3). How would you optimize/change the SST format/parameters and the block cache to make it suitable for such services?
+  - 
+- For now, we load the index of all SSTs into the memory. Assume you have a 16GB memory reserved for the indexes, can you estimate the maximum size of the database your LSM system can support? (That's why you need an index cache!)
+  - 
+</details>
+
+### Day5：Read Path
 {{ admonition(type="warning", title="注意", text="施工中") }}
 ```rust,name=
 
 ```
 
-<!-- <details>
-<summary>思考题</summary>
-<b>Test Your Understanding</b>
-- What is the time complexity of seeking a key in the SST?
-- Where does the cursor stop when you seek a non-existent key in your implementation?
-- Is it possible (or necessary) to do in-place updates of SST files?
--An SST is usually large (i.e., 256MB). In this case, the cost of copying/expanding the Vec would be significant. Does your implementation allocate enough space for your SST builder in advance? How did you implement it?
-- Looking at the moka block cache, why does it return Arc<Error> instead of the original Error?
-- Does the usage of a block cache guarantee that there will be at most a fixed number of blocks in memory? For example, if you have a moka block cache of 4GB and block size of 4KB, will there be more than 4GB/4KB number of blocks in memory at the same time?
-- Is it possible to store columnar data (i.e., a table of 100 integer columns) in an LSM engine? Is the current SST format still a good choice?
-- Consider the case that the LSM engine is built on object store services (i.e., S3). How would you optimize/change the SST format/parameters and the block cache to make it suitable for such services?
-- For now, we load the index of all SSTs into the memory. Assume you have a 16GB memory reserved for the indexes, can you estimate the maximum size of the database your LSM system can support? (That's why you need an index cache!)
-</details> -->

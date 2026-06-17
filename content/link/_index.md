@@ -20,3 +20,5 @@ template = "info-page.html"
 [chr](https://blog.chrxw.com/) Steam 玩家可能比较熟悉，[ASFEnhance](https://github.com/chr233/ASFEnhance) 作者
 
 [电子虾](https://elecshrimp.com/stage/build/desktop/) 硬件大神
+
+[云风](https://blog.codingnow.com/) 吴云洋/cloudwu，著名游戏开发
