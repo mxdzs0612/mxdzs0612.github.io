@@ -1237,7 +1237,9 @@ pub fn build(
 }
 ```
 这里还有个地方一开始很容易想岔：block_meta_offset 不是最终文件大小，也不是 meta 写完之后的位置，而是 meta 开始的位置。最终文件布局是：
-[ block 0 ][ block 1 ] ... [ block n ][ encoded block meta ][ meta offset: u32 ]
+
+`[ block 0 ][ block 1 ] ... [ block n ][ encoded block meta ][ meta offset: u32 ]`
+
 所以 block_meta_offset 必须在 append meta 之前取。
 
 最后补 BlockMeta 的编解码。这个版本先不搞 reference 里那些 checksum、entry count、bloom filter 之类的东西，先按最朴素的方式把每个 block 的 offset、first_key、last_key 串起来：
@@ -1288,7 +1290,9 @@ impl BlockMeta {
 }
 ```
 这个编码格式就是连续写多组：
-[offset: u32][first_key_len: u16][first_key][last_key_len: u16][last_key]
+
+`[offset: u32][first_key_len: u16][first_key][last_key_len: u16][last_key]`
+
 decoder 也反过来读就行。这里没有写 entry count，所以 decoder 用的是 while buf.remaining() > 0。这意味着之后实现 open 的时候一定要把 meta section 的范围切准：只能把真正的 metadata 那段传给 decode_block_meta，不能把最后那个 meta offset 也传进去，不然它会把尾巴也当成一条 metadata 来读。
 
 时隔将近一年，补齐了 task1。其实早就写好 90% 了，builder 卡了我好久，后来就忙忘了。后续更新随缘，有可能就不更新了，毕竟我的 rust 水平近期退化严重。

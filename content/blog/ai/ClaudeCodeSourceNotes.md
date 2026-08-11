@@ -4,7 +4,7 @@ slug = "claude_code_source_notes"
 date = 2026-06-09
 description = "总结小林 coding「图解 Agent」系列：Agent 基础概念（FC/MCP/Skill/A2A）、Claude Code 四层架构与 Tool-Use Loop、上下文窗口五层压缩、多 Agent 机制，以及 grep vs RAG、RAG 全链路、Harness Engineering"
 [taxonomies]
-tags = ["AI", "Agent", "Claude Code", "RAG", "Learn"]
+tags = ["AI", "Agent", "RAG", "Learn"]
 [extra]
 pinned = false
 post_listing_date = "both"
