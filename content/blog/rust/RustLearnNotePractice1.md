@@ -18,7 +18,7 @@ post_listing_date = "both"
 
 ## 基本功能
 通过 cargo 创建一个项目 [minigrep](https://github.com/mxdzs0612/minigrep)。相关内容略。
-<!-- {{ admonition(type="warning", title="注意", text="施工中") }} -->
+<!-- {{< admonition type="warning" title="注意" text="施工中" />}} -->
 
 ### 接受参数
 如果要传入文件路径和待搜索的字符串，那这个命令大概率是这样

@@ -1323,7 +1323,7 @@ decoder 也反过来读就行。这里没有写 entry count，所以 decoder 用
 </details>
 
 ### Day5：Read Path
-{{ admonition(type="warning", title="注意", text="施工中") }}
+{{< admonition type="warning" title="注意" text="施工中" />}}
 ```rust,name=
 
 ```

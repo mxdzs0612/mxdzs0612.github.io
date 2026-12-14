@@ -11,7 +11,7 @@ pinned = false
 post_listing_date = "both"
 +++
 
-<!-- {{ dimmable_image(src="images/avatar.jpg", alt="x") }} -->
+<!-- {{< dimmable_image src="images/avatar.jpg" alt="x" />}} -->
 <!-- 绝对路径 -->
 <!-- ![这是图片](/images/avatar.jpg "Magic Gardens") -->
 ## 泛型

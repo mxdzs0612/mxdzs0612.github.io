@@ -272,4 +272,4 @@ pub extern "C" fn call_from_c() {
 ## 内联汇编
 内联汇编（Inline assembly）的意思是将汇编语言内嵌在高级语言的代码中，Rust 是支持内联汇编的。
 
-{{ admonition(type="danger", title="危！", text="汇编忘光了，这章看的一头雾水，哪天理解了再回来补吧") }}
+{{< admonition type="danger" title="危！" text="汇编忘光了，这章看的一头雾水，哪天理解了再回来补吧" />}}

@@ -375,4 +375,4 @@ time = "0.1.12"
 ```
 实际上，还有从本地路径引用的方式。
 
-{{ admonition(type="warning", icon="warning", title="注意", text="这节我真写不下去了，感觉没什么写的必要，就这样了吧") }}
+{{< admonition type="warning" icon="warning" title="注意" text="这节我真写不下去了，感觉没什么写的必要，就这样了吧" />}}

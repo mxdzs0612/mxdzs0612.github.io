@@ -16,4 +16,4 @@ post_listing_date = "both"
 
 学完了，该整项目了。先来个入门的命令行工具吧。本节会尝试构建一个命令行程序，从命令行参数中读取指定的文件名和字符串，然后在相应的文件中找到包含该字符串的内容，最终打印出来。这个项目肯定是要单独起一个工程敲一遍的。我直接 init 一个库吧，反正 github 不要钱（
 
-{{ admonition(type="warning", title="注意", text="施工中") }}
+{{< admonition type="warning" title="注意" text="施工中" />}}

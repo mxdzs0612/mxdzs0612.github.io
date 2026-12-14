@@ -318,7 +318,7 @@ impl fmt::Debug for AppError {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         write!(
             f,
-            "AppError {{ code: {}, message: {} }}",
+            "AppError {% raw %}{{ code: {}, message: {} }}{% endraw %}",
             self.code, self.message
         )
     }

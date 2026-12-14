@@ -8,9 +8,9 @@ path = "about"
 
 本站基于 [zola](https://www.getzola.org/) 构建，zola 其实不太适合 [CJK](https://zh.wikipedia.org/wiki/%E4%B8%AD%E6%97%A5%E9%9F%A9%E6%B1%89%E5%AD%97) 内容，因为默认无法构建中/日文索引，也就是没法开启搜素。不过可以选择不使用社区二进制包，而是自己把 zola 代码 clone 下来，然后增加参数编译并把自己打的这个包上传到 github release，最后将 Github Page 的脚本改成用自己上传的包。参考打包命令
 ```sh
-cargo install --path . --features indexing-zh 
+cargo install --path . --features indexing-zh,indexing-ja
 ```
-用这种方式打出来的包体积会偏大一点点，但从比例上看也没大很多（15% 左右），基本可以忽略。
+只加中文分词（indexing-zh）体积会偏大一点点，从比例上看也没大很多（15% 左右），基本可以忽略。日文分词（indexing-ja）会附带日语词典，体积增加较多。
 
 不过此时还会有一些语言配置项的兼容问题，会影响主题和评论插件。解决方法可参考 [社区 issue 2800](https://github.com/getzola/zola/issues/2800)。
 
