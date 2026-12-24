@@ -569,7 +569,7 @@ post_listing_date = "both"
 
 一般情况下，任何流派能在运河时代出三产三酒（产可以是任意产业）并翻面就是非常不错的了，当然要尽量出高价值的，I 的尽量少出。
 
-本章节参考了 [B 站一位高手](https://space.bilibili.com/172386514) 的视频。这位大佬还有很多实况和复盘视频，十分推荐。
+本章节参考了 [B 站技术大佬](https://space.bilibili.com/172386514) 的视频。这位大佬还有很多实况和复盘视频，十分推荐。
 
 ### 标准铁酒
 
@@ -725,9 +725,11 @@ post_listing_date = "both"
 
 **被针对时的变招：** 伯明翰有棉花市场也能玩，但四号位可能飞 I 棉卡位；因为这个打法本来就留了一步通市场的路，可以找机会路棉。前面如果是研酒而不是研煤铁就别硬打，铁价太高研不动。伯明翰有棉花市场又不想给德比送铁位时，可以改成一研一棉，研掉一块 III 棉和 I 铁，先把棉拍在塔姆沃思，下一轮贷路棉卖，或者借纳尼顿的酒，走两块 III 棉加一块 IV 棉的 334 棉，铁路时代上限更高，还能回头和铁酒卷铁。一定要把顺位的节奏把控好防止没酒喝。
 
-{{< admonition type="warning" icon="warning" title="注意" text="施工中，作者水平有限，还需要沉淀沉淀" />}}
+<!--{{< admonition type="warning" icon="warning" title="注意" text="施工中，作者水平有限，还需要沉淀沉淀" />}}-->
 
 ## 参考资料
 
 - [Roxley 官方规则书](https://roxley.com/products/brass-birmingham)
 - [Brass: Birmingham 官方数字教程](https://roxley.com/brass-tutorial)
+
+【暂时完结】
