@@ -2,7 +2,7 @@
 title = "《姬路城》规则与玩法思路"
 slug = "whitecastle"
 date = 2026-12-24
-updated = 2026-12-25
+updated = 2026-12-28
 description = "《姬路城》规则备忘，并介绍我了解的一些胜利方式"
 [taxonomies]
 tags = ["Board game", "Guide"]
@@ -22,6 +22,8 @@ post_listing_date = "both"
 ## 规则
 
 玩家扮演日本江户时期的地方氏族首领，在姬路城（白鹭城）通过安插族人、搜集资源、提升影响力来争夺大名麾下的地位，最终家族分数最高者获胜。游戏支持 1~4 人，最佳我认为是 2 人；本体共 3 轮，每轮每人 3 个回合，也就是整局只有 9 次放骰机会。加入《茶道》扩展后每轮每人 4 个回合，整局 12 次放骰，并新增艺妓、茶筅、绿色骰子与茶道版图。
+
+![《姬路城》主版图](/pictures/whitecastle/board.webp)
 
 ### 组件数量
 
@@ -81,6 +83,8 @@ post_listing_date = "both"
 ### 版图区域
 
 #### 个人版图
+
+![《姬路城》个人版图](/pictures/whitecastle/player-board.webp)
 
 个人版图是行动核心，只有一个行动牌槽。每条成员线最初放着 5 个对应成员，成员会盖住下方的奖励图标；每送走一个成员，就露出该格的奖励。放置骰子时：
 
@@ -176,6 +180,14 @@ post_listing_date = "both"
 
 ### 茶道扩展
 
+#### 扩展版图与个人版图
+
+![《姬路城：茶道》主版图（基础版 + 扩展版图）](/pictures/whitecastle/board-matcha.webp)
+
+![《姬路城：茶道》个人版图](/pictures/whitecastle/player-board-matcha.webp)
+
+《茶道》的主版图由本体主版图和接在其下方的扩展版图组成，上图是拼合后的完整版图；个人版图则替换为本扩展的新版图，新增艺妓线与茶筅资源记录。
+
 #### 初始设置变化
 
 1. 把所有扩展牌洗入对应牌堆；把 4 块新练武场板块与本体 8 块混在一起，再随机抽 4 块放置。
@@ -262,7 +274,7 @@ post_listing_date = "both"
 - 加入茶道扩后，“任意资源”仍不能选茶筅；绿色骰子不能进城堡；茶之路走 2 步只结算终点格。
 
 ## 玩法心得
-{{< admonition type="warning" icon="warning" title="注意" text="施工中，作者水平有限，还需要沉淀沉淀" />}}
+{{< admonition type="warning" icon="warning" title="注意" text="施工中，作者水平有限经常打不过 AI 玩家，还需要沉淀沉淀" />}}
 
 ## 参考资料
 
